@@ -77,11 +77,12 @@ in
   environment.etc."codex/config.toml" = {
     mode = "0444";
     source = (pkgs.formats.toml { }).generate "codex-config.toml" {
-      # What Codex calls "Auto". Without the reviewer line a second model approves
-      # the requests, although the docs say the CLI default is "user".
+      # No sandbox. It blocked regent, which needs the network and its own data
+      # folder, and it would block other tools the same way. Codex only asks when
+      # a command needs more than the sandbox allows, so it now asks for nothing.
       approval_policy = "on-request";
       approvals_reviewer = "user";
-      sandbox_mode = "workspace-write";
+      sandbox_mode = "danger-full-access";
       analytics.enabled = false;
       feedback.enabled = false;
       notice.hide_rate_limit_model_nudge = true;
