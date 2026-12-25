@@ -18,9 +18,12 @@ iface vmbr1 inet static
     post-up   iptables -I FORWARD -s 10.10.10.0/24 -d 10.0.0.0/8 -j DROP
     post-up   iptables -I FORWARD -s 10.10.10.0/24 -d 172.16.0.0/12 -j DROP
     post-up   iptables -I FORWARD -s 10.10.10.0/24 -d 192.168.0.0/16 -j DROP
+    # tailscale puts its own ACCEPT for tailscale0 above the FORWARD rules, so block the tailnet in raw
+    post-up   iptables -t raw -I PREROUTING -i vmbr1 -d 100.64.0.0/10 -j DROP
     # the host itself exposes nothing to the ai box
     post-up   iptables -I INPUT -i vmbr1 -j DROP
     post-down iptables -D INPUT -i vmbr1 -j DROP
+    post-down iptables -t raw -D PREROUTING -i vmbr1 -d 100.64.0.0/10 -j DROP
     post-down iptables -D FORWARD -s 10.10.10.0/24 -d 192.168.0.0/16 -j DROP
     post-down iptables -D FORWARD -s 10.10.10.0/24 -d 172.16.0.0/12 -j DROP
     post-down iptables -D FORWARD -s 10.10.10.0/24 -d 10.0.0.0/8 -j DROP

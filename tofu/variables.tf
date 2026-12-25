@@ -107,16 +107,16 @@ variable "garage_ip" {
   default     = "192.168.178.109/24"
 }
 
-variable "media_ip" {
-  type        = string
-  description = "Static IPv4 for the media / mixed-use LXC"
-  default     = "192.168.178.110/24"
-}
-
 variable "vaultwarden_ip" {
   type        = string
   description = "Static IPv4 for the Vaultwarden (Bitwarden) LXC"
   default     = "192.168.178.112/24"
+}
+
+variable "workbox_ip" {
+  type        = string
+  description = "Static IPv4 for the workbox desktop LXC"
+  default     = "192.168.178.120/24"
 }
 
 

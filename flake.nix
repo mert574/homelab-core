@@ -1,5 +1,5 @@
 {
-  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, media, vaultwarden)";
+  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -8,10 +8,9 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    vpn-confinement.url = "github:Maroka-chan/VPN-Confinement";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, sops-nix, vpn-confinement }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, sops-nix }:
     let
       system = "x86_64-linux";
       # Fresher packages (the AI CLIs) for hosts that opt in via `unstable`.
@@ -35,7 +34,6 @@
         postgres    = mkHost [ ./nix/hosts/postgres.nix sops-nix.nixosModules.sops ];
         cloudflared = mkHost [ ./nix/hosts/cloudflared.nix sops-nix.nixosModules.sops ];
         garage      = mkHost [ ./nix/hosts/garage.nix sops-nix.nixosModules.sops ];
-        media       = mkHost [ ./nix/hosts/media.nix sops-nix.nixosModules.sops vpn-confinement.nixosModules.default ];
         vaultwarden = mkHost [ ./nix/hosts/vaultwarden.nix sops-nix.nixosModules.sops ];
       };
     };

@@ -56,7 +56,9 @@ own README:
 
 ## Guest layout and RAM budget
 
-14GB of always-on guests out of 16GB total:
+12GB of always-on guests out of 16GB total, plus workbox (CT 120, 6 vCPU,
+14GB limit, Ubuntu desktop) which also starts on boot and overcommits the box
+on its own:
 
 | Guest        | Type | vCPU | RAM    | Role                                 |
 |--------------|------|------|--------|--------------------------------------|
@@ -66,10 +68,9 @@ own README:
 | cloudflared  | LXC  | 1    | 0.25GB | tunnel to the Gateway                |
 | k3s          | VM   | 4    | 8GB    | stateless web stack, Cilium, the apps |
 | garage       | LXC  | 2    | 0.5GB  | S3 + static asset hosting            |
-| media        | LXC  | 4    | 2GB    | Jellyfin + *arr + discovery          |
 | vaultwarden  | LXC  | 1    | 0.375GB| Bitwarden-compatible password vault  |
 
-That leaves ~2GB free at rest (CI runners are ephemeral ARC pods, zero at
+Without workbox that leaves ~4GB free at rest (CI runners are ephemeral ARC pods, zero at
 rest). Actual idle usage sits well under most of these `dedicated` figures.
 
 On-demand guests, not autostarted, so ~0 RAM at rest; start one when you need it:
@@ -100,8 +101,8 @@ install answer file, Layer 0-1, not by OpenTofu).
 | `.104`            | k3s VM                                       |
 | `.105`            | admin (LXC, NixOS) - break-glass shell      |
 | `.109`            | garage (LXC, NixOS) - S3 + static hosting   |
-| `.110`            | media (LXC, NixOS) - Jellyfin + *arr + scripts |
 | `.112`            | vaultwarden (LXC, NixOS) - password vault   |
+| `.120`            | workbox (LXC, Ubuntu) - remote desktop      |
 | `.200` - `.220`   | Cilium LB pool (.200 pinned to the Gateway) |
 
 The `ai` sandbox is deliberately **not** on this LAN. It lives alone on an
@@ -115,6 +116,26 @@ Pi-hole IP so the whole LAN uses it.
 The home Wi-Fi is set up as a host-only fallback uplink via
 `bootstrap/host-network/wifi-setup.sh` (SSID + PSK from the env). The wired link
 stays primary, since Wi-Fi can't bridge the guest network.
+
+### Remote access (Tailscale)
+
+The Proxmox host is the only tailnet node. It serves each guest as a Tailscale
+Service with its own tailnet name, and forwards to the guest's LAN address. With
+Tailscale on, `https://vaultwarden.<tailnet>.ts.net` or `ssh pihole.internal`
+work from any network. The Proxmox UI is on `https://proxmox.<tailnet>.ts.net`.
+
+| Service       | Endpoints                                   |
+|---------------|---------------------------------------------|
+| `pihole`      | HTTPS (web UI), SSH                         |
+| `vaultwarden` | HTTPS, SSH                                  |
+| `garage`      | HTTPS 443 (S3 API), HTTPS 3902 (web), SSH   |
+| `workbox`     | VNC 5901, SSH                               |
+| `postgres`    | 5432, SSH                                   |
+| `cloudflared` | SSH                                         |
+| `admin`       | SSH                                         |
+
+`ai` has no service. Reach it with `ssh proxmox` and `pct enter 106`. Setup and
+how to add a service are in `tailscale/README.md`.
 
 ## Decisions made (and why)
 
@@ -136,6 +157,11 @@ stays primary, since Wi-Fi can't bridge the guest network.
 - **AI sandbox isolated on the host.** Untrusted box (claude-code, codex, headless
   chromium): internet yes, LAN no, enforced on the host since the AI may have root
   in its own container. See `bootstrap/host-network/`.
+- **Tailscale Services, no subnet routes.** `192.168.178.0/24` is the Fritz!Box
+  default, so a LAN route collides with most networks I'd connect from. Services
+  give every guest a tailnet address instead, with nothing installed in the guests.
+  A route to `vmbr1` would also let `ai` reach the tailnet, so `vmbr1` drops
+  anything aimed at `100.64.0.0/10`.
 - **Nix hosts share modules.** `base.nix` + `dev.nix` + `sops.nix`; each host is a
   short file. AI CLIs track `nixpkgs-unstable`, the rest stays on stable.
 - **Cloudflare owns public TLS, internal leg is HTTP.** Avoids TLS-in-TLS; the tunnel

@@ -42,7 +42,7 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       from the sops env as `TF_VAR_*` (`pve_password`, `ct_root_password`, `ssh_public_key`)
 - [ ] SSH key is already set in `nix/modules/base.nix` (the homelab key)
 - [ ] Ensure the encrypted service files exist before running `apply-nixos.sh`;
-      it configures all seven NixOS guests, including `cloudflared` and `media`
+      it configures all six NixOS guests, including `cloudflared`
 
 ## 4. NixOS hosts
 
@@ -97,18 +97,17 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       tunnel. One tunnel serves both zones. Add a route per hostname (must be inside a
       zone whose nameservers point at Cloudflare):
   - `pulsepager.com`, `app.pulsepager.com`
-  - `mert574.dev`: apex + `www` (personal site), `media`, `requests`, `garage`,
-    `proxmox`, `pw`, `ap` (Activepieces)
+  - `mert574.dev`: apex + `www` (personal site), `garage`, `proxmox`, `pw`,
+    `ap` (Activepieces)
   - ```
-    for h in mert574.dev www.mert574.dev media.mert574.dev requests.mert574.dev \
+    for h in mert574.dev www.mert574.dev \
              garage.mert574.dev proxmox.mert574.dev pw.mert574.dev \
              ap.mert574.dev; do
       cloudflared tunnel route dns homelab "$h"
     done
     ```
     (creates a proxied CNAME -> `<tunnel-uuid>.cfargotunnel.com`; the dashboard works too)
-  - Keep *arr/qBittorrent/etc. LAN-only. `media`/`requests` (Jellyfin/Jellyseerr),
-    `garage` (S3 API) and `pw` (Vaultwarden) are public with app-level auth;
+  - `garage` (S3 API) and `pw` (Vaultwarden) are public with app-level auth;
     **`proxmox` must sit behind Cloudflare Access** (Zero Trust -> Access ->
     Applications: one self-hosted app per hostname, e.g. an allow policy on your
     email). Access is dashboard/API-only here (no cloudflare TF provider), so
@@ -116,7 +115,7 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
     unauthenticated.
   - **Do NOT put `pw` (Vaultwarden) behind Cloudflare Access** — the Access login
     interstitial breaks the Bitwarden mobile/browser API clients. It relies on its
-    own auth instead; lock down `/admin` separately (see §9).
+    own auth instead; lock down `/admin` separately (see §8).
   - Note: routing S3 (`garage`) through Cloudflare's proxy caps request body size on
     the free plan (~100 MB) and rewrites headers; fine for small assets, not big
     multipart uploads. Use the LAN endpoint for those.
@@ -158,30 +157,7 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
 - [ ] Reserve `.100` for the host in DHCP
 - [ ] Point the Fritz!Box DNS at the Pi-hole IP (`.101`)
 
-## 8. Media box
-
-- [ ] Get a Mullvad WireGuard config, save it encrypted:
-      `sops -e --input-type binary mullvad.conf > secrets/mullvad.wg.enc`
-- [ ] WireGuard in an unprivileged LXC may need `/dev/net/tun` passed in (device +
-      cgroup allow on the container) or running it privileged. If the VPN namespace
-      won't start, check that first.
-- [ ] DLNA is `services.minidlna` (declarative), so the TV finds "Home Media" on the
-      LAN with no manual step
-- [ ] Register **Byparr** in Prowlarr as a FlareSolverr proxy (`http://localhost:8191`)
-      and tag the indexers that need it
-- [ ] **Homepage** dashboard (http://media.internal): create
-      `nix/hosts/homepage/services.yaml` with the *arr/service API keys. It is
-      gitignored (secrets) and shipped via the `scripts/apply-nixos.sh` working-tree
-      tar, so a fresh install must recreate it by hand before the rebuild.
-- [ ] **QuickSync**: host must expose `/dev/dri` (i915 driver, default on Proxmox).
-      Then enable Intel QSV/VAAPI in Jellyfin Playback settings. Unprivileged LXC
-      may need the render device gid mapped so jellyfin can read
-      `/dev/dri/renderD128` (set `gid` on the device_passthrough, or check `vainfo`)
-- [ ] Library at `/srv/media`, downloads at `/srv/downloads`; Mullvad has no port
-      forwarding (fewer peers, still works)
-- [ ] Storage: the 64GB disk will fill, plan a second/larger disk for the library
-
-## 9. Vaultwarden (password vault)
+## 8. Vaultwarden (password vault)
 
 - [ ] Set `VAULTWARDEN_ADMIN_TOKEN` in the sops env (§2) and add the `pw.mert574.dev`
       tunnel route (§4). The service (`nix/hosts/vaultwarden.nix`) comes up with
@@ -216,8 +192,6 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
 - Verify Pulse's real health paths (`/healthz`, `/readyz`) and OAuth callback paths
   against the code; I assumed them.
 - Pin image tags (currently `:main`, a moving tag) or add Argo Image Updater.
-- Media stack is unverified: the `vpn-confinement` option names, the qbittorrent/
-  minidlna module, and podman-in-LXC for the containerised apps.
 
 _Vaultwarden (CT 112) has been deployed and verified end-to-end — service +
 secret plumbing, `/alive` on LAN and public, and the web vault at

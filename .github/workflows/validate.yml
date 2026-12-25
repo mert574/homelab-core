@@ -30,8 +30,7 @@ jobs:
       # files are created at deploy. Empty placeholders let the flake evaluate.
       - name: placeholder secret files
         run: |
-          touch secrets/homelab.enc.env secrets/mullvad.wg.enc \
-                secrets/cloudflared.creds.enc
+          touch secrets/homelab.enc.env secrets/cloudflared.creds.enc
           git add -A
       - run: nix flake check . --no-build
 
@@ -74,7 +73,6 @@ jobs:
             .#nixosConfigurations.postgres.config.system.build.toplevel \
             .#nixosConfigurations.cloudflared.config.system.build.toplevel \
             .#nixosConfigurations.garage.config.system.build.toplevel \
-            .#nixosConfigurations.media.config.system.build.toplevel \
             .#nixosConfigurations.vaultwarden.config.system.build.toplevel
 
   # Push the built host closures to the LAN Garage Nix cache so a re-apply pulls
@@ -107,8 +105,8 @@ jobs:
             extra-trusted-public-keys = nix-cache:4PcFYVVhXuMebUpZjPR2BZTWYs+ZtJUPgZNEnYguWyA=
             fallback = true
             connect-timeout = 5
-      # The real encrypted secrets (homelab.enc.env, mullvad.wg.enc,
-      # cloudflared.creds.enc) are committed, so checkout already has them and the
+      # The real encrypted secrets (homelab.enc.env, cloudflared.creds.enc)
+      # are committed, so checkout already has them and the
       # closures built here match what the hosts build (sops-nix bakes the sops
       # file into the closure). Do NOT touch/empty them — empty files build
       # mismatched closures that would poison the cache.
@@ -135,7 +133,7 @@ jobs:
           # The Garage substituter + cache.nixos.org supply everything prebuilt,
           # so a warm cache only fetches; --max-jobs 1 caps the few config
           # derivations that rebuild after a module change.
-          for host in admin ai postgres cloudflared garage media vaultwarden; do
+          for host in admin ai postgres cloudflared garage vaultwarden; do
             echo "::group::push $host"
             nix copy --max-jobs 1 --cores 2 --to "$store" \
               ".#nixosConfigurations.$host.config.system.build.toplevel"

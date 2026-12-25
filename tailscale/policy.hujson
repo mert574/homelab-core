@@ -1,0 +1,41 @@
+// Tailnet policy file. Tailscale keeps the live copy; paste this into
+// https://login.tailscale.com/admin/acls/file (JSON editor) after editing.
+// Service definitions (name, ports, tag:homelab-svc) are made in the admin
+// console or the API, see tailscale/README.md.
+{
+	"tagOwners": {
+		"tag:homelab":     ["autogroup:admin"],
+		"tag:homelab-svc": ["autogroup:admin"],
+	},
+
+	// the proxmox host (tag:homelab) may host any service tagged tag:homelab-svc
+	"autoApprovers": {
+		"services": {"tag:homelab-svc": ["tag:homelab"]},
+	},
+
+	"grants": [
+		{"src": ["*"], "dst": ["*"], "ip": ["*"]},
+		{
+			"src": ["autogroup:member"],
+			"dst": [
+				"svc:pihole",
+				"svc:vaultwarden",
+				"svc:garage",
+				"svc:workbox",
+				"svc:cloudflared",
+				"svc:postgres",
+				"svc:admin",
+			],
+			"ip": ["*"],
+		},
+	],
+
+	"ssh": [
+		{
+			"action": "check",
+			"src":    ["autogroup:member"],
+			"dst":    ["autogroup:self"],
+			"users":  ["autogroup:nonroot", "root"],
+		},
+	],
+}

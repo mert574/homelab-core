@@ -34,7 +34,10 @@ self-heal.
 
 - Stateful services get their own always-on NixOS LXC, kept out of k3s, so a
   cluster rebuild never touches their data (`postgres`, `cloudflared`,
-  `garage`, `media`, `vaultwarden`).
+  `garage`, `vaultwarden`).
+- `workbox` (CT 120) is an Ubuntu LXC desktop (VNC on 5901), not NixOS. tofu
+  manages the container itself; the raw `lxc.*` lines (kvm, sound, apparmor) are
+  host config the provider can't see, kept in `/etc/pve/lxc/120.conf`.
 - k3s is a disposable VM. Cilium owns all cluster networking (CNI, LB IPAM, L2
   announcements, Gateway API) - no MetalLB, Traefik, kube-proxy, or flannel.
 - `admin` and `ai` are on-demand NixOS LXCs, not autostarted; start them by
@@ -69,6 +72,9 @@ self-heal.
   everything else via `scripts/inject-hosts.sh`, and Pi-hole serves the same
   records as DNS (`scripts/pihole-setup.sh`). k3s pods only resolve
   `.internal` through DNS (CoreDNS -> pi-hole), never through `/etc/hosts`.
+- Remote access is Tailscale: the Proxmox host serves the guests as Tailscale
+  Services, no subnet routes. See `tailscale/README.md`. The tailnet name is
+  kept out of this public repo.
 - Public ingress: Cloudflare tunnel (`cloudflared` LXC) terminates TLS, then
   either hits a LAN IP:port directly (NixOS services) or the Cilium Gateway's
   pinned LB IP (`192.168.178.200`), which routes by Host header to the right
