@@ -1,5 +1,5 @@
 {
-  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden, ci)";
+  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden, ci, hub)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -8,9 +8,13 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, sops-nix }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, sops-nix, rex }:
     let
       system = "x86_64-linux";
       # Fresher packages (the AI CLIs) for hosts that opt in via `unstable`.
@@ -36,6 +40,9 @@
         garage      = mkHost [ ./nix/hosts/garage.nix sops-nix.nixosModules.sops ];
         vaultwarden = mkHost [ ./nix/hosts/vaultwarden.nix sops-nix.nixosModules.sops ];
         ci          = mkHost [ ./nix/hosts/ci.nix sops-nix.nixosModules.sops ];
+
+        # always-on, no secrets
+        hub         = mkHost [ ./nix/hosts/hub.nix rex.nixosModules.default ];
       };
     };
 }

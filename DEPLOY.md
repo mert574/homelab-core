@@ -39,7 +39,7 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       from the sops env as `TF_VAR_*` (`pve_password`, `ct_root_password`, `ssh_public_key`)
 - [ ] SSH key is already set in `nix/modules/base.nix` (the homelab key)
 - [ ] Ensure the encrypted service files exist before running `apply-nixos.sh`;
-      it configures all seven NixOS guests, including `cloudflared`
+      it configures all eight NixOS guests, including `cloudflared`
 
 ## 4. NixOS hosts
 
@@ -72,6 +72,9 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
     `HOMELAB_RUNNER=true` is set.
 - [ ] **ci** registers its runners (`nix/hosts/ci.nix`) with `GITHUB_RUNNER_TOKEN`,
       so that PAT needs admin access to every repo listed there.
+- [ ] **hub**: join it to the tailnet once with the command at the top of
+      `nix/hosts/hub.nix` (it prints a login URL), then sign in to `claude` and
+      `codex` as the `hub` user.
 - [ ] **Personal site (blog + portfolio, repo `mert574/blog`)**: bucket, aliases,
       website and the CI write key are all in code (`scripts/garage-setup.sh`,
       served at `mert574.dev` + `www`). Only the secret values and the runner are

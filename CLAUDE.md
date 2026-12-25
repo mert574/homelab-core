@@ -32,6 +32,9 @@ machine.
 - `ci` (CT 107) runs one GitHub Actions runner per repo (`runs-on: homelab-core`,
   `runs-on: homelab-blog`). Jobs run on the host, no Docker. It's meant to host
   a Tangled spindle once the repos move off GitHub.
+- `hub` (CT 108) starts and steers AI coding sessions through Rex. It runs as the
+  `hub` user (no sudo) and is a tailnet node of its own. `claude` and `codex` come
+  from their official installers, updated daily by `ai-clis.service`.
 - `workbox` (CT 120) is an Ubuntu LXC desktop (VNC on 5901), not NixOS. tofu
   manages the container itself; the raw `lxc.*` lines (kvm, sound, apparmor) are
   host config the provider can't see, kept in `/etc/pve/lxc/120.conf`.

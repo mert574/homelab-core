@@ -9,6 +9,7 @@
 192.168.178.103  cloudflared.internal
 192.168.178.105  admin.internal
 192.168.178.107  ci.internal
+192.168.178.108  hub.internal
 192.168.178.109  garage.internal nix-cache.garage.internal
 192.168.178.112  vaultwarden.internal
 192.168.178.120  workbox.internal

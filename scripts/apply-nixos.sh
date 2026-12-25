@@ -15,7 +15,7 @@ AGE_KEY="${AGE_KEY:-/root/.config/sops/age/keys.txt}"
 # All NixOS guests.
 hosts=(
   "postgres=102" "cloudflared=103" "admin=105" "ai=106"
-  "ci=107" "garage=109" "vaultwarden=112"
+  "ci=107" "hub=108" "garage=109" "vaultwarden=112"
 )
 
 archive=/tmp/homelab-core.tgz

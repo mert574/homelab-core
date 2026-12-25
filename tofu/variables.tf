@@ -113,6 +113,12 @@ variable "ci_ip" {
   default     = "192.168.178.107/24"
 }
 
+variable "hub_ip" {
+  type        = string
+  description = "Static IPv4 for the hub LXC"
+  default     = "192.168.178.108/24"
+}
+
 variable "workbox_ip" {
   type        = string
   description = "Static IPv4 for the workbox desktop LXC"

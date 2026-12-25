@@ -1,9 +1,13 @@
 # Tailscale
 
-The Proxmox host is the only tailnet node. It serves each guest as a Tailscale
-Service (its own tailnet name and IP) and forwards to the guest's LAN address,
-so nothing changes on the LAN or inside the guests. No subnet routes, see the
-top of `scripts/tailscale-setup.sh` for why.
+The Proxmox host serves each guest as a Tailscale Service (its own tailnet name
+and IP) and forwards to the guest's LAN address, so nothing changes on the LAN or
+inside the guests. No subnet routes, see the top of `scripts/tailscale-setup.sh`
+for why.
+
+`hub` is the exception. It is a tailnet node of its own (`tag:homelab`), because
+it has to call the Rex servers on my other machines. Join it once by hand with
+the command at the top of `nix/hosts/hub.nix`.
 
 - `serve.json`: what each service forwards. Export after a change with
   `tailscale serve get-config --all > tailscale/serve.json` on the host.

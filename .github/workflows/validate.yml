@@ -74,7 +74,8 @@ jobs:
             .#nixosConfigurations.cloudflared.config.system.build.toplevel \
             .#nixosConfigurations.garage.config.system.build.toplevel \
             .#nixosConfigurations.vaultwarden.config.system.build.toplevel \
-            .#nixosConfigurations.ci.config.system.build.toplevel
+            .#nixosConfigurations.ci.config.system.build.toplevel \
+            .#nixosConfigurations.hub.config.system.build.toplevel
 
   # Push the built host closures to the LAN Garage Nix cache so a re-apply pulls
   # them prebuilt. Runs on the ci box (nix/hosts/ci.nix), which reaches Garage
@@ -108,7 +109,7 @@ jobs:
           # One host per `nix copy` so each eval's memory is freed before the
           # next. Evaluating every host at once peaks around 5 GiB, more than
           # the ci box has.
-          for host in admin ai postgres cloudflared garage vaultwarden ci; do
+          for host in admin ai postgres cloudflared garage vaultwarden ci hub; do
             echo "::group::push $host"
             nix copy --max-jobs 1 --cores 2 --to "$store" \
               ".#nixosConfigurations.$host.config.system.build.toplevel"

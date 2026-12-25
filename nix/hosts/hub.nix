@@ -1,0 +1,85 @@
+# Hub: starts and steers AI coding sessions on my machines through Rex.
+# Everything runs as `hub`, which has no sudo, so a session can't become root here.
+#
+# Joined to the tailnet by hand once, as root in the CT:
+#   tailscale up --hostname=hub --advertise-tags=tag:homelab
+{ config, pkgs, unstable, lib, ... }:
+let
+  rexPort = 7297;
+in
+{
+  imports = [ ../modules/base.nix ];
+  networking.hostName = "hub";
+  networking.interfaces.eth0.ipv4.addresses = [{ address = "192.168.178.108"; prefixLength = 24; }];
+
+  users.groups.hub = { };
+  users.users.hub = {
+    isNormalUser = true;
+    group = "hub";
+    openssh.authorizedKeys.keys = config.users.users.mert.openssh.authorizedKeys.keys;
+  };
+
+  environment.systemPackages = [
+    unstable.go # stable nixpkgs stays on an older Go
+    pkgs.sqlite
+  ];
+
+  services.tailscale = {
+    enable = true;
+    package = unstable.tailscale; # stable nixpkgs is behind on security fixes
+  };
+  # tailscaled hands the tailnet names to resolved. With the static resolv.conf
+  # from base.nix they would never resolve.
+  services.resolved.enable = true;
+  networking.useHostResolvConf = lib.mkForce false;
+  environment.etc."resolv.conf" = lib.mkForce { source = "/run/systemd/resolve/stub-resolv.conf"; };
+
+  # Listens on the tailnet address because Tailscale Serve can't identify tagged
+  # callers. A tagged node has no owner, so identified callers must be let in.
+  services.rex = {
+    enable = true;
+    user = "hub";
+    group = "hub";
+    extraListen = [ "tailnet://:${toString rexPort}" ];
+    tailnetAllowIdentified = true;
+  };
+  # tailscaled counts as started before the tailnet address exists
+  systemd.services.rex.serviceConfig.ExecStartPre = "${lib.getExe config.services.tailscale.package} wait";
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ rexPort ];
+  # Rex won't start unless it can bind the IPv6 tailnet address too. The LAN side
+  # stays IPv4-only, see base.nix.
+  networking.enableIPv6 = lib.mkForce true;
+  boot.kernel.sysctl."net.ipv6.conf.eth0.disable_ipv6" = true;
+  # so a plain `rex` in a shell talks to the service and never starts its own server
+  environment.sessionVariables = {
+    REX_RUNTIME_DIR = "/run/rex";
+    REX_AUTOSTART = "0";
+  };
+
+  # The official claude and codex builds update faster than nixpkgs. They expect a
+  # normal Linux layout, hence nix-ld.
+  programs.nix-ld.enable = true;
+  environment.localBinInPath = true;
+  systemd.services.ai-clis = {
+    description = "install or update claude and codex for the hub user";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    startAt = "daily";
+    path = with pkgs; [ bash curl gawk gnugrep gnused gnutar gzip jq ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "hub";
+    };
+    script = ''
+      set -o pipefail
+      export PATH="$HOME/.local/bin:$PATH"
+      if [ -x "$HOME/.local/bin/claude" ]; then
+        claude update
+      else
+        curl -fsSL https://claude.ai/install.sh | bash
+      fi
+      curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh
+    '';
+  };
+}

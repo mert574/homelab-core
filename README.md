@@ -33,7 +33,7 @@ garage / vaultwarden / proxmox
 
 ## Guest layout and RAM budget
 
-About 8GB of always-on service guests out of 16GB total, plus workbox (CT 120,
+About 12GB of always-on service guests out of 16GB total, plus workbox (CT 120,
 6 vCPU, 14GB limit, Ubuntu desktop), which also starts on boot and takes most of
 the rest:
 
@@ -46,6 +46,7 @@ the rest:
 | garage       | LXC  | 2    | 0.5GB  | S3 + static asset hosting            |
 | vaultwarden  | LXC  | 1    | 0.375GB| Bitwarden-compatible password vault  |
 | ci           | LXC  | 4    | 4GB    | GitHub Actions runners (NixOS)       |
+| hub          | LXC  | 4    | 4GB    | AI coding sessions through Rex       |
 
 Actual idle usage sits well under most of these `dedicated` figures.
 
@@ -74,6 +75,7 @@ install answer file, Layer 0-1, not by OpenTofu).
 | `.103`            | cloudflared (LXC)                           |
 | `.105`            | admin (LXC, NixOS) - break-glass shell      |
 | `.107`            | ci (LXC, NixOS) - CI runners                |
+| `.108`            | hub (LXC, NixOS) - AI coding sessions       |
 | `.109`            | garage (LXC, NixOS) - S3 + static hosting   |
 | `.112`            | vaultwarden (LXC, NixOS) - password vault   |
 | `.120`            | workbox (LXC, Ubuntu) - remote desktop      |
@@ -92,10 +94,12 @@ stays primary, since Wi-Fi can't bridge the guest network.
 
 ### Remote access (Tailscale)
 
-The Proxmox host is the only tailnet node. It serves each guest as a Tailscale
-Service with its own tailnet name, and forwards to the guest's LAN address. With
-Tailscale on, `https://vaultwarden.<tailnet>.ts.net` or `ssh pihole.internal`
-work from any network. The Proxmox UI is on `https://proxmox.<tailnet>.ts.net`.
+The Proxmox host and `hub` are the only tailnet nodes here. The host serves the
+guests below as Tailscale Services with their own tailnet names, and forwards to
+their LAN addresses. With Tailscale on, `https://vaultwarden.<tailnet>.ts.net` or
+`ssh pihole.internal` work from any network. The Proxmox UI is on
+`https://proxmox.<tailnet>.ts.net`, and the hub's Rex server on
+`http://hub.<tailnet>.ts.net:7297`.
 
 | Service       | Endpoints                                   |
 |---------------|---------------------------------------------|
