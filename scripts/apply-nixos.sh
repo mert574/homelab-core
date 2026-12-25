@@ -4,7 +4,8 @@
 # on the host are needed. Each guest builds its own config locally.
 #
 # Needs the master age key on this host (default path below) so sops-nix can
-# decrypt, and the guests already created (tofu apply) and booted.
+# decrypt on the guests that use it, and the guests already created (tofu apply)
+# and booted.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,8 +19,11 @@ hosts=(
   "ci=107" "hub=108" "garage=109" "vaultwarden=112"
 )
 
+# No guest needs tofu/, and its state holds the Proxmox-side passwords. The
+# plaintext env files in secrets/ stay here too.
 archive=/tmp/homelab-core.tgz
-tar czf "$archive" -C "$REPO_ROOT" --exclude=.git --exclude=tofu/.terraform .
+tar czf "$archive" -C "$REPO_ROOT" --exclude=.git --exclude=./tofu \
+  --exclude=./secrets/homelab.env --exclude=./secrets/pulse.env .
 
 # Run a command inside a NixOS CT with the Nix profile on PATH. pct exec's default
 # PATH has no /run/current-system/sw/bin, so bare ip/install/nixos-rebuild fail.
@@ -56,8 +60,11 @@ apply() {
       sleep 2
     done
   fi
-  cx "$vmid" "install -d -m 700 /var/lib/sops-nix"
-  pct push "$vmid" "$AGE_KEY" /var/lib/sops-nix/key.txt --perms 600
+  # The key opens every secret in the repo, so only the guests that decrypt get it.
+  if grep -q 'modules/sops.nix' "$REPO_ROOT/nix/hosts/$name.nix"; then
+    cx "$vmid" "install -d -m 700 /var/lib/sops-nix"
+    pct push "$vmid" "$AGE_KEY" /var/lib/sops-nix/key.txt --perms 600
+  fi
   pct push "$vmid" "$archive" /root/homelab-core.tgz
   cx "$vmid" "rm -rf /root/homelab-core && mkdir -p /root/homelab-core && tar xzf /root/homelab-core.tgz -C /root/homelab-core"
   # the new nixos-rebuild rejects --extra-experimental-features; enable via NIX_CONFIG.
