@@ -1,5 +1,4 @@
-# Pi-hole: LAN DNS in its own LXC, kept out of k3s so it stays up across cluster
-# rebuilds. Point the router's DNS at pihole_ip once it's up.
+# Pi-hole: LAN DNS in its own LXC. Point the router's DNS at pihole_ip once it's up.
 
 resource "proxmox_virtual_environment_container" "pihole" {
   node_name = var.pve_node

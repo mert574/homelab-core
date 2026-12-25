@@ -1,5 +1,5 @@
 {
-  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden)";
+  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden, ci)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -35,6 +35,7 @@
         cloudflared = mkHost [ ./nix/hosts/cloudflared.nix sops-nix.nixosModules.sops ];
         garage      = mkHost [ ./nix/hosts/garage.nix sops-nix.nixosModules.sops ];
         vaultwarden = mkHost [ ./nix/hosts/vaultwarden.nix sops-nix.nixosModules.sops ];
+        ci          = mkHost [ ./nix/hosts/ci.nix sops-nix.nixosModules.sops ];
       };
     };
 }

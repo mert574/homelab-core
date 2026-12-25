@@ -36,12 +36,12 @@
       };
 
       # Static website serving. Each site is its own bucket whose global alias is
-      # the site's domain (bucket `app.pulsepager.com`, bucket `othersite.io`, ...),
+      # the site's domain (bucket `mert574.dev`, bucket `othersite.io`, ...),
       # so any number of unrelated domains are served by Host match.
       #
       # Garage binds loopback-only here: the Caddy below owns the public web port
       # (3902) and proxies to this, adding the SPA 404->index.html(200) fallback
-      # for SPA hosts. cloudflared / the Cilium Gateway still target :3902 (Caddy).
+      # for SPA hosts. cloudflared still targets :3902 (Caddy).
       s3_web = {
         bind_addr = "127.0.0.1:3912";
         # garage requires root_domain whenever s3_web is set. Buckets are still
@@ -65,7 +65,7 @@
   # way to make it 200. So Caddy owns the public web port (3902), Garage moved to
   # a loopback port (3912 above), and Caddy serves each SPA host with a
   # try_files-style 404 -> /index.html (200) fallback. Every other host
-  # (nix-cache, the docs site, the blog) is passed straight through, so their
+  # (nix-cache, the blog) is passed straight through, so their
   # 404s stay real 404s -- important for the Nix substituter especially.
   #
   # Caddy (over nginx/HAProxy) because `handle_response @404` is a first-class way
@@ -77,7 +77,7 @@
   # (bucket, alias, website flag, cloudflared route) is unchanged.
   services.caddy = let
     garageWeb = "127.0.0.1:3912";
-    spaHosts = [ "app.pulsepager.com" ];
+    spaHosts = [ ];
     # Per-SPA site: try the real object; on a 404, rewrite to /index.html and
     # refetch -- Garage returns it with 200, so the SPA router boots. Host is
     # preserved (Caddy's default) so Garage still selects the bucket by Host.

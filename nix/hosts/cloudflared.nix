@@ -1,8 +1,6 @@
 # cloudflared: the Cloudflare tunnel, locally-managed so all ingress lives here in
-# code, not the dashboard. One tunnel serves every public hostname across both
-# zones (pulsepager.com and mert574.dev): Pulse via the Cilium Gateway, plus the
-# mert574.dev services below. Admin UIs (*arr, qBittorrent, etc.) stay
-# LAN-only on purpose; the admin surface we do expose (Proxmox) sits behind
+# code, not the dashboard. One tunnel serves every public mert574.dev hostname
+# below. The admin surface we do expose (Proxmox) sits behind
 # Cloudflare Access — see DEPLOY.md. Add a DNS route per hostname with
 # `cloudflared tunnel route dns homelab <hostname>` (or the dashboard).
 { config, pkgs, lib, ... }:
@@ -23,12 +21,6 @@
       credentialsFile = config.sops.secrets."cloudflared-creds".path;
       default = "http_status:404";
       ingress = {
-        # --- pulsepager.com: both hostnames go to the Cilium Gateway LB; the k3s
-        # HTTPRoutes split by host: app.pulsepager.com -> the Pulse app (SPA +
-        # /api), pulsepager.com -> the docs-site.
-        "app.pulsepager.com" = "http://192.168.178.200:80";
-        "pulsepager.com" = "http://192.168.178.200:80";
-
         # --- mert574.dev: public, app-level auth only.
         # Personal site (blog + portfolio): static bucket served straight off
         # Garage's web port; Garage matches the Host to the bucket alias, so apex
@@ -49,9 +41,6 @@
           service = "https://192.168.178.100:8006";
           originRequest.noTLSVerify = true;
         };
-        # Activepieces: routes through the Cilium Gateway like pulse's hostnames;
-        # the in-cluster HTTPRoute in cluster/apps/activepieces splits by host.
-        "ap.mert574.dev" = "http://192.168.178.200:80";
       };
     };
   };

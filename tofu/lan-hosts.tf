@@ -1,8 +1,8 @@
 # Keep every host's /etc/hosts and Pi-hole's DNS records in sync with
 # nix/lan-hosts automatically. Previously this needed someone to remember to
 # re-run scripts/inject-hosts.sh + scripts/pihole-setup.sh by hand after
-# editing the file -- missed once for real: a rename to ap.k3s.internal sat
-# unapplied in Pi-hole for a while, so the old name kept resolving.
+# editing the file -- missed once for real: a rename sat unapplied in Pi-hole
+# for a while, so the old name kept resolving.
 #
 # Triggered by the file's content hash, so this only re-runs (on the next
 # `tofu apply`) when nix/lan-hosts actually changed, not on every apply. Both
@@ -18,6 +18,5 @@ resource "null_resource" "lan_hosts_sync" {
 
   depends_on = [
     proxmox_virtual_environment_container.pihole,
-    proxmox_virtual_environment_vm.k3s,
   ]
 }

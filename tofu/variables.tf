@@ -89,12 +89,6 @@ variable "cloudflared_ip" {
   default     = "192.168.178.103/24"
 }
 
-variable "k3s_ip" {
-  type        = string
-  description = "Static IPv4 for the k3s VM"
-  default     = "192.168.178.104/24"
-}
-
 variable "admin_ip" {
   type        = string
   description = "Static IPv4 for the admin LXC"
@@ -111,6 +105,12 @@ variable "vaultwarden_ip" {
   type        = string
   description = "Static IPv4 for the Vaultwarden (Bitwarden) LXC"
   default     = "192.168.178.112/24"
+}
+
+variable "ci_ip" {
+  type        = string
+  description = "Static IPv4 for the CI runner LXC"
+  default     = "192.168.178.107/24"
 }
 
 variable "workbox_ip" {

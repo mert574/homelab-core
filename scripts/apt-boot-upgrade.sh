@@ -6,9 +6,8 @@
 # nixos-rebuild (scripts/apply-nixos.sh). This only covers the Debian family.
 set -euo pipefail
 
-# Debian LXCs (vmid) and Debian VMs (vmid).
+# Debian LXCs (vmid).
 CTS=( "pihole=101" )
-VMS=( "k3s=104" )
 
 read -r -d '' UNIT <<'EOF' || true
 [Unit]
@@ -36,18 +35,6 @@ for entry in "${CTS[@]}"; do
   fi
   printf '%s\n' "$UNIT" | pct exec "$vmid" -- tee "$UNIT_PATH" >/dev/null
   pct exec "$vmid" -- systemctl enable apt-boot-upgrade.service
-  echo "  enabled"
-done
-
-for entry in "${VMS[@]}"; do
-  name="${entry%%=*}"; vmid="${entry#*=}"
-  echo "== $name (VM $vmid) =="
-  if ! qm guest exec "$vmid" -- true >/dev/null 2>&1; then
-    echo "  guest agent not reachable, skipping (re-run once it's up)"; continue
-  fi
-  b64="$(printf '%s\n' "$UNIT" | base64 -w0)"
-  qm guest exec "$vmid" -- bash -c \
-    "echo $b64 | base64 -d > $UNIT_PATH; systemctl enable apt-boot-upgrade.service" >/dev/null
   echo "  enabled"
 done
 

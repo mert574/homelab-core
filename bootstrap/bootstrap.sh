@@ -95,7 +95,7 @@ verify_decrypt() {
 }
 
 # --- self-SSH for the tofu provider ------------------------------------------
-# bpg SSHes to the node for snippet uploads and the k3s VM's cloud-image import.
+# bpg SSHes to the node for some operations (file uploads, snippets).
 # tofu runs on the node, so root SSHes to itself with this dedicated key.
 ensure_node_ssh() {
   install -d -m 700 /root/.ssh
@@ -112,8 +112,8 @@ ensure_node_ssh() {
 
 # --- guest templates ---------------------------------------------------------
 ensure_templates() {
-  # The k3s VM's cloud-init is uploaded to `local` as a snippet, but fresh
-  # Proxmox `local` doesn't allow the snippets content type. Enable it.
+  # Fresh Proxmox `local` doesn't allow the snippets content type. Enable it so
+  # bpg can upload snippets there.
   pvesm set local --content vztmpl,iso,backup,snippets 2>/dev/null || true
 
   # Debian LXC (pihole). Detect whatever debian-13-standard is
@@ -181,10 +181,6 @@ run_pipeline() {
   # Debian guests: boot-time apt upgrade + ghostty terminfo (best-effort).
   bash "$REPO_ROOT/scripts/apt-boot-upgrade.sh" || echo "apt-boot-upgrade had issues (non-fatal)" >&2
   bash "$REPO_ROOT/scripts/ghostty-terminfo.sh" || echo "ghostty-terminfo had issues (non-fatal)" >&2
-
-  # Layer 3: bring up the cluster + Pulse. Non-fatal so a cluster hiccup doesn't
-  # undo Layers 0-2 (they're already applied).
-  bash "$REPO_ROOT/cluster/bootstrap/up.sh" || echo "Layer 3 needs attention (see above)" >&2
 }
 
 main() {

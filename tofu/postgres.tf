@@ -1,5 +1,4 @@
-# Postgres in a NixOS LXC, kept out of k3s (rebuild safety); apps reach it over the
-# LAN. Service is declared in ../nix/hosts/postgres.nix. 512MB to start, live-
+# Postgres in a NixOS LXC; apps reach it over the LAN. Service is declared in ../nix/hosts/postgres.nix. 512MB to start, live-
 # resizable if it OOMs.
 
 resource "proxmox_virtual_environment_container" "postgres" {

@@ -10,7 +10,7 @@ provider "proxmox" {
   # Single home node with a self-signed cert.
   insecure = true
 
-  # Some bpg resources (snippets, cloud image import for the k3s VM) need SSH to
+  # Some bpg resources (file uploads, snippets) need SSH to
   # the node. tofu runs on the host, so this is root SSHing to itself with a key
   # bootstrap.sh generates. No agent: there's no login shell / SSH_AUTH_SOCK.
   ssh {

@@ -20,9 +20,8 @@ so a public topology is recon-only, not an attack surface.
 
 ## Git token for private repos
 
-This repo is public, but the pipeline pulls private ones (app source, private
-manifests). `GIT_HTTP_TOKEN` in the env covers that: provisioning clones use it,
-and Argo CD takes it as repo credentials to sync private repos. Keep it a
+This repo is public, but provisioning may pull private ones. `GIT_HTTP_TOKEN`
+in the env covers that. Keep it a
 read-only fine-grained PAT scoped to just those repos, with an expiry, and rotate
 it. The box needs it to function, so a compromised box exposes it. Small scope
 keeps that blast radius small.

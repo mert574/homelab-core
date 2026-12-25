@@ -46,11 +46,6 @@ ensure_site() {
   g bucket website --allow "$1" >/dev/null
 }
 ensure_site nix-cache nix-cache.garage.internal
-# Pulse frontends: static buckets served by Host over the web port. The Gateway
-# (app) / cloudflared route here; assets are pushed by CI (the write key below).
-ensure_site pulse-app app.pulsepager.com
-ensure_site pulse-docs pulsepager.com
-
 # Personal site (blog + portfolio, repo mert574/blog). Served at the apex; add a
 # second global alias so www hits the same bucket. cloudflared routes both here.
 ensure_site mert574.dev mert574.dev

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Inject the central LAN names (nix/lan-hosts) into /etc/hosts on every
-# non-NixOS machine: the Proxmox host, the Debian LXCs, and the k3s VM. The NixOS
-# guests get the same file declaratively via networking.extraHosts, so they're
-# skipped here. Run on the Proxmox host (uses pct + qm). Idempotent: it replaces
+# non-NixOS machine: the Proxmox host and the Debian LXCs. The NixOS guests get
+# the same file declaratively via networking.extraHosts, so they're skipped
+# here. Run on the Proxmox host (uses pct). Idempotent: it replaces
 # a marked block, so re-running after editing nix/lan-hosts just refreshes it.
 set -euo pipefail
 
@@ -11,8 +11,6 @@ HOSTS_FILE="$REPO_ROOT/nix/lan-hosts"
 
 # Debian LXCs (pihole) by vmid.
 cts=( "pihole=101" )
-# VMs (k3s) by vmid; needs the qemu guest agent (enabled in tofu/k3s.tf).
-vms=( "k3s=104" )
 
 # The remote applier: strip any old block, append a fresh one. Reads the new
 # entries from /tmp/lan-hosts on the target. Kept as a single-quoted string so
@@ -48,19 +46,6 @@ for entry in "${cts[@]}"; do
     pct exec "$vmid" -- pkill -HUP pihole-FTL 2>/dev/null || true
     echo "  reloaded pihole-FTL"
   fi
-done
-
-for entry in "${vms[@]}"; do
-  name="${entry%%=*}"; vmid="${entry#*=}"
-  echo "== $name (VM $vmid) =="
-  if ! qm guest exec "$vmid" -- true >/dev/null 2>&1; then
-    echo "  guest agent not reachable, skipping (names work once it's up; re-run this)"
-    continue
-  fi
-  # Hand the file over base64-encoded (no file-push over the guest agent), then
-  # run the same applier in the guest.
-  data="$(base64 -w0 "$HOSTS_FILE")"
-  qm guest exec "$vmid" -- bash -c "echo $data | base64 -d > /tmp/lan-hosts; $applier" >/dev/null
 done
 
 echo "lan-hosts injected."

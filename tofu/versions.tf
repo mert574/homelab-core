@@ -8,7 +8,7 @@ terraform {
       source  = "bpg/proxmox"
       version = "~> 0.111"
     }
-    # for the k3s_bootstrap local-exec provisioner (tofu/k3s.tf)
+    # for the lan_hosts_sync local-exec provisioner (tofu/lan-hosts.tf)
     null = {
       source  = "hashicorp/null"
       version = "~> 3.2"

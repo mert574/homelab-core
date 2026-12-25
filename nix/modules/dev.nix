@@ -16,12 +16,8 @@
     bitwarden-cli # provides `bw`
     claude-code
 
-    # cloud + kubernetes kit
+    # cloud kit
     awscli2
-    kubectl
-    kubernetes-helm
-    k9s
-    cilium-cli
     sops
   ];
 }

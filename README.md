@@ -1,8 +1,8 @@
 # homelab-core
 
 Infrastructure as code for my home server. One small box runs everything: DNS, a
-shared Postgres instance for the apps, and a k3s cluster that runs them behind
-Cloudflare tunnels.
+shared Postgres instance, object storage, a password vault, a remote desktop and
+CI runners, with public sites behind a Cloudflare tunnel.
 
 The repo is public; the env is encrypted with SOPS + age.
 
@@ -18,17 +18,8 @@ and the [roadmap](ROADMAP.md).
 
 ## The shape of it
 
-One physical box running Proxmox VE. On top of Proxmox:
-
-- Stateful things live in their own LXC containers, kept out of the k3s cluster
-  so rebuilding the cluster never touches their data.
-- The k3s VM is stateless and disposable. Snapshot before experiments, roll back
-  when something breaks.
-- Cilium owns all cluster networking (CNI, load balancer IPs, ingress via Gateway
-  API, network policy).
-- cloudflared exposes the apps. It runs in its own LXC while the cluster is
-  still something I rebuild often, so public traffic stays up across cluster
-  rebuilds. Moves into the cluster later.
+One physical box running Proxmox VE. Every service lives in its own LXC
+container, most of them NixOS. cloudflared exposes the public sites.
 
 ```
 Internet
@@ -36,42 +27,27 @@ Internet
 Cloudflare edge (terminates public TLS)
    |  tunnel
 cloudflared (LXC)
-   |  HTTP to one stable LAN IP
-Cilium Gateway (LoadBalancer IP from Cilium LB IPAM)
-   |  host-based routing inside the cluster
-app pods  ->  Postgres (LXC, over the LAN)
+   |  HTTP to the service's LAN IP
+garage / vaultwarden / proxmox
 ```
-
-## Apps
-
-The k3s VM runs the actual applications, each in `cluster/apps/<name>/` with its
-own README:
-
-- **Pulse** (`cluster/apps/pulse/`) - the original app this homelab was built
-  around.
-- **Activepieces** (`cluster/apps/activepieces/`) - self-hosted workflow
-  automation, `ap.mert574.dev` / `ap.k3s.internal`. Bootstraps headlessly
-  (admin account + AI provider setup) via `create-secrets.sh`, no manual UI
-  step needed on a fresh deploy.
 
 ## Guest layout and RAM budget
 
-12GB of always-on guests out of 16GB total, plus workbox (CT 120, 6 vCPU,
-14GB limit, Ubuntu desktop) which also starts on boot and overcommits the box
-on its own:
+About 8GB of always-on service guests out of 16GB total, plus workbox (CT 120,
+6 vCPU, 14GB limit, Ubuntu desktop), which also starts on boot and takes most of
+the rest:
 
 | Guest        | Type | vCPU | RAM    | Role                                 |
 |--------------|------|------|--------|--------------------------------------|
 | Proxmox host | -    | -    | ~2GB   | hypervisor                           |
 | pihole       | LXC  | 1    | 0.375GB| LAN DNS + ad blocking, static IP     |
 | postgres     | LXC  | 2    | 0.5GB  | NixOS Postgres service               |
-| cloudflared  | LXC  | 1    | 0.25GB | tunnel to the Gateway                |
-| k3s          | VM   | 4    | 8GB    | stateless web stack, Cilium, the apps |
+| cloudflared  | LXC  | 1    | 0.25GB | Cloudflare tunnel                    |
 | garage       | LXC  | 2    | 0.5GB  | S3 + static asset hosting            |
 | vaultwarden  | LXC  | 1    | 0.375GB| Bitwarden-compatible password vault  |
+| ci           | LXC  | 4    | 4GB    | GitHub Actions runners (NixOS)       |
 
-Without workbox that leaves ~4GB free at rest (CI runners are ephemeral ARC pods, zero at
-rest). Actual idle usage sits well under most of these `dedicated` figures.
+Actual idle usage sits well under most of these `dedicated` figures.
 
 On-demand guests, not autostarted, so ~0 RAM at rest; start one when you need it:
 
@@ -80,10 +56,8 @@ On-demand guests, not autostarted, so ~0 RAM at rest; start one when you need it
 | admin             | LXC  | 2    | 1GB | NixOS break-glass shell    |
 | ai                | LXC  | 2    | 2GB | NixOS AI sandbox, isolated |
 
-Running both on top of the always-on guests is 17GB nominal on a 16GB box, a
-smaller overcommit than before (on-demand used to total 7GB). A few GB of SSD
-swap (or zram, `vm.swappiness=10`) absorbs it, but don't let the
-latency-sensitive boxes (k3s, postgres, redis) actually swap.
+A few GB of SSD swap (or zram, `vm.swappiness=10`) absorbs overcommit, but don't
+let latency-sensitive boxes like postgres actually swap.
 
 ## Network
 
@@ -98,12 +72,11 @@ install answer file, Layer 0-1, not by OpenTofu).
 | `.101`            | pihole (LXC)                                |
 | `.102`            | postgres (LXC)                              |
 | `.103`            | cloudflared (LXC)                           |
-| `.104`            | k3s VM                                       |
 | `.105`            | admin (LXC, NixOS) - break-glass shell      |
+| `.107`            | ci (LXC, NixOS) - CI runners                |
 | `.109`            | garage (LXC, NixOS) - S3 + static hosting   |
 | `.112`            | vaultwarden (LXC, NixOS) - password vault   |
 | `.120`            | workbox (LXC, Ubuntu) - remote desktop      |
-| `.200` - `.220`   | Cilium LB pool (.200 pinned to the Gateway) |
 
 The `ai` sandbox is deliberately **not** on this LAN. It lives alone on an
 internal NAT bridge (`vmbr1`, `10.10.10.0/24`, the box at `10.10.10.10`) so the
@@ -141,16 +114,12 @@ how to add a service are in `tailscale/README.md`.
 
 - **Proxmox over bare metal.** Separate machines I can snapshot, reboot, and rebuild
   on their own. ~2GB host overhead; CPU cost is nil (hardware virt).
-- **LXC for the light services, a VM only for k3s.** LXC idles at the RAM of its app;
-  k3s needs a VM since k8s fights LXC's kernel limits.
+- **LXC for every service.** LXC idles at the RAM of its app, so a small box fits
+  a lot of them.
 - **LVM-thin, not ZFS.** Single disk, no redundancy goal, so ZFS's ARC would just
   cost 1-2GB of RAM. LVM-thin is ~0 overhead and still snapshots.
-- **k3s networking off, Cilium on.** Cilium replaces flannel/kube-proxy/ServiceLB/
-  Traefik on eBPF (CNI, LB IPs, Gateway, policy). Keep CoreDNS, local-path,
-  metrics-server. Matches what we run at work.
-- **Postgres + cloudflared are NixOS services, outside the cluster.** `nixos-rebuild`
-  installs and runs them (no hollow container). Postgres stays out of k3s for rebuild
-  safety; apps reach it over the LAN. Secrets via sops-nix.
+- **Services are NixOS LXCs.** `nixos-rebuild` installs and runs them (no hollow
+  container). Secrets via sops-nix.
 - **Admin + ai are NixOS LXCs, on-demand.** Tooling lives in containers,
   not on the host, so the hypervisor stays clean. None autostart, so they reserve no
   RAM. The host SSH + web console is the break-glass behind them.
@@ -179,9 +148,9 @@ lives here in git and is applied by a tool, so a rebuild is reflash + apply.
   from a baked answer file, plus a tiny first-boot script that installs git and
   pulls this repo.
 - **Layer 2: guests** (`tofu/`). OpenTofu + the bpg/proxmox provider declares the
-  LXCs and the k3s VM, with cloud-init for per-guest setup.
-- **Layer 3: GitOps** (`cluster/`). Argo CD pulls the cluster state: Cilium,
-  cloudflared config, and the apps.
+  LXCs.
+- **NixOS hosts** (`nix/`). `scripts/apply-nixos.sh` runs `nixos-rebuild` inside
+  each NixOS guest.
 
 See each directory's README for detail.
 
@@ -193,19 +162,18 @@ needs is the age private key. After the USB install:
 1. SSH into the host at `192.168.178.100`, clone the repo.
 2. Run `bootstrap/bootstrap.sh`. It reads the age key from a silent prompt (not a
    command argument, so it never hits shell history or `ps`), installs it where
-   sops looks, checks it can decrypt, then launches Layers 2 and 3 detached.
+   sops looks, checks it can decrypt, then applies the guests and NixOS hosts
+   detached.
 3. Disconnect. The pipeline finishes on its own.
 
 Reinstalling is reflash the stock USB, paste the age key once, done. The age key
 lives only on the box and in your own backup. It is the single root secret:
-everything else, including a git token for pulling private repos (app source,
-private manifests for Argo), lives encrypted in the env and is unlocked by it.
-See `secrets/` for the SOPS layout.
+everything else lives encrypted in the env and is unlocked by it. See `secrets/`
+for the SOPS layout.
 
 ## Validation
 
 `make validate` runs the checks (each skips if its tool is missing): `tofu
-validate` + `fmt`, `nix flake check`, `kubeconform` against the cluster
-manifests (with the CRD catalog), `shellcheck`, and `actionlint`. CI runs the
-full set on every push (`.github/workflows/validate.yml`), including the Nix on a
-runner that has `nix`.
+validate` + `fmt`, `nix flake check`, `shellcheck`, and `actionlint`. CI runs
+the full set on every push (`.github/workflows/validate.yml`), including the Nix
+on a runner that has `nix`.

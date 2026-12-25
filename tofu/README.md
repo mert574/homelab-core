@@ -1,7 +1,7 @@
 # Layer 2: guests (OpenTofu)
 
-Declares the LXC containers and the k3s VM on Proxmox with the `bpg/proxmox`
-provider. cloud-init / LXC init handles per-guest setup.
+Declares the LXC containers on Proxmox with the `bpg/proxmox` provider. LXC init
+handles per-guest setup.
 
 ## What's here
 
@@ -11,15 +11,16 @@ provider. cloud-init / LXC init handles per-guest setup.
 - `pihole.tf` - Pi-hole LXC (`.101`)
 - `postgres.tf` - Postgres LXC (`.102`, 512MB)
 - `cloudflared.tf` - Cloudflare tunnel LXC (`.103`)
-- `k3s.tf` - the k3s VM (`.104`) + Debian cloud image + cloud-init
 - `admin.tf` - NixOS admin LXC (`.105`, on-demand)
 - `ai.tf` - isolated NixOS AI sandbox (`10.10.10.10`, on-demand)
+- `garage.tf` - Garage S3 + static hosting LXC (`.109`)
+- `vaultwarden.tf` - Vaultwarden LXC (`.112`)
+- `workbox.tf` - Ubuntu desktop LXC (`.120`), imported
+- `lan-hosts.tf` - re-syncs `/etc/hosts` and Pi-hole when `nix/lan-hosts` changes
 - `terraform.tfvars.example` - optional local overrides; bootstrap uses SOPS
   environment variables instead
 
-The k3s VM installs k3s via cloud-init (`../cloud-init/k3s.yaml.tftpl`) with
-flannel/kube-proxy/servicelb/traefik disabled so Cilium owns networking. Pi-hole
-runs in a Debian LXC; the NixOS guests are configured through `../nix/`.
+Pi-hole runs in a Debian LXC; the NixOS guests are configured through `../nix/`.
 
 ## Usage
 
@@ -50,6 +51,3 @@ be set when the bootstrap-generated file is absent.
 
 - `terraform.tfvars` and `*.tfstate` are gitignored. State is local for now;
   move it to a backend later if this grows.
-- The k3s VM gets created here, but its k3s install flags (disable flannel,
-  kube-proxy, servicelb, traefik so Cilium can take over) run via cloud-init.
-  The Cilium install and everything above it is Layer 3 (`../cluster`).

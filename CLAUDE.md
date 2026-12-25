@@ -5,41 +5,36 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 Infrastructure as code for a single-box homelab: one Proxmox host running NixOS
-LXCs for stateful services, a k3s VM for the stateless apps (Cilium + Argo CD),
-and a Cloudflare tunnel for public ingress. The repo is public; secrets are
+LXCs for the services and a Cloudflare tunnel for public ingress. The repo is
+public; secrets are
 sops + age encrypted. See `README.md` for hardware, RAM budget, and the
 decisions-made rationale; `DEPLOY.md` is the full from-scratch setup checklist.
 
-## Architecture: three layers, applied differently
+## Architecture: three layers
 
 1. **Layer 0-1, `bootstrap/`** - one-time bare-metal install (unattended
    Proxmox ISO + first-boot handoff). You don't touch this day to day; see
    `bootstrap/README.md` if rebuilding the box from scratch.
-2. **Layer 2, `tofu/`** - OpenTofu (`bpg/proxmox` provider) declares every LXC
-   and the k3s VM, one `.tf` file per guest. State is local (`*.tfstate`,
-   gitignored), not a remote backend.
-3. **Layer 3, `cluster/`** - GitOps. Argo CD's app-of-apps
-   (`cluster/bootstrap/root-app.yaml`) watches `cluster/apps/` **on the `main`
-   branch on GitHub**, with `prune: true` and `selfHeal: true`.
+2. **Layer 2, `tofu/`** - OpenTofu (`bpg/proxmox` provider) declares every LXC,
+   one `.tf` file per guest. State is local (`*.tfstate`, gitignored), not a
+   remote backend.
+3. **NixOS hosts, `nix/`** - each NixOS guest's config, applied with
+   `scripts/apply-nixos.sh`.
 
-**Nothing applies automatically except Layer 3.** Layers 0-2 (tofu, NixOS
-hosts) are applied by hand, from the Proxmox host, not from a dev machine. Only
-Layer 3 reacts to a push on its own, and only to `main`, not to a local
-checkout or working tree: deleting or editing a `cluster/apps/<name>/`
-directory does nothing to the live cluster until it's pushed. A manual
-`kubectl delete` on something still present in `main` gets undone by
-self-heal.
+**Nothing applies automatically.** A push changes nothing on the box. tofu and
+the NixOS hosts are applied by hand, from the Proxmox host, not from a dev
+machine.
 
 ## Host model
 
-- Stateful services get their own always-on NixOS LXC, kept out of k3s, so a
-  cluster rebuild never touches their data (`postgres`, `cloudflared`,
+- Each service gets its own always-on NixOS LXC (`postgres`, `cloudflared`,
   `garage`, `vaultwarden`).
+- `ci` (CT 107) runs one GitHub Actions runner per repo (`runs-on: homelab-core`,
+  `runs-on: homelab-blog`). Jobs run on the host, no Docker. It's meant to host
+  a Tangled spindle once the repos move off GitHub.
 - `workbox` (CT 120) is an Ubuntu LXC desktop (VNC on 5901), not NixOS. tofu
   manages the container itself; the raw `lxc.*` lines (kvm, sound, apparmor) are
   host config the provider can't see, kept in `/etc/pve/lxc/120.conf`.
-- k3s is a disposable VM. Cilium owns all cluster networking (CNI, LB IPAM, L2
-  announcements, Gateway API) - no MetalLB, Traefik, kube-proxy, or flannel.
 - `admin` and `ai` are on-demand NixOS LXCs, not autostarted; start them by
   hand when needed (`pct start <vmid>` from the Proxmox host).
 - `ai` sits alone on an isolated bridge (`vmbr1`, `10.10.10.0/24`): internet
@@ -70,15 +65,12 @@ self-heal.
 - LAN is `192.168.178.0/24`. `nix/lan-hosts` is the single source of truth for
   `.internal` names: NixOS guests get it via `networking.extraHosts`,
   everything else via `scripts/inject-hosts.sh`, and Pi-hole serves the same
-  records as DNS (`scripts/pihole-setup.sh`). k3s pods only resolve
-  `.internal` through DNS (CoreDNS -> pi-hole), never through `/etc/hosts`.
+  records as DNS (`scripts/pihole-setup.sh`).
 - Remote access is Tailscale: the Proxmox host serves the guests as Tailscale
   Services, no subnet routes. See `tailscale/README.md`. The tailnet name is
   kept out of this public repo.
 - Public ingress: Cloudflare tunnel (`cloudflared` LXC) terminates TLS, then
-  either hits a LAN IP:port directly (NixOS services) or the Cilium Gateway's
-  pinned LB IP (`192.168.178.200`), which routes by Host header to the right
-  k3s app's HTTPRoute. All of this is declared in `nix/hosts/cloudflared.nix`.
+  hits a LAN IP:port directly. All of this is declared in `nix/hosts/cloudflared.nix`.
   The only manual Cloudflare-side steps are a DNS route per hostname
   (`cloudflared tunnel route dns`) and, for admin-only surfaces, a Cloudflare
   Access application - both are dashboard/API state, not in this repo, and
@@ -87,10 +79,9 @@ self-heal.
 ## Commands
 
 - `make validate` runs everything CI runs: `tofu fmt -check` + `tofu validate`,
-  `nix flake check`, kubeconform against `cluster/`, shellcheck on every
-  `.sh`, and actionlint. Each step skips with a note if its tool isn't
-  installed, so it degrades gracefully locally.
-- Individual pieces: `make tofu`, `make nix`, `make k8s`, `make sh`, `make ci`.
+  `nix flake check`, shellcheck on every `.sh`, and actionlint. Each step skips
+  with a note if its tool isn't installed, so it degrades gracefully locally.
+- Individual pieces: `make tofu`, `make nix`, `make sh`, `make ci`.
 - Apply a NixOS host, run on the Proxmox host as root:
   `scripts/apply-nixos.sh <hostname>` (no args applies all of them). It tars
   the repo and runs `nixos-rebuild switch` inside the container over
@@ -100,10 +91,6 @@ self-heal.
   nothing auto-updates.
 - tofu, also run on the Proxmox host as root: `. scripts/load-env.sh`, then
   `tofu -chdir=tofu plan|apply`. Prefer scoping with `-target` unless you
-  specifically want to reconcile every host: `null_resource.k3s_bootstrap`
-  re-runs `cluster/bootstrap/up.sh` on literally every apply by design
-  (`triggers.always_run = timestamp()`), and on-demand/always-on guests can
-  be in a different power state than declared, which an untargeted apply will
+  specifically want to reconcile every host: on-demand/always-on guests can be
+  in a different power state than declared, which an untargeted apply will
   "fix" by stopping or starting them.
-- Cloud-init changes to the k3s VM (e.g. `initialization` in `tofu/k3s.tf`)
-  only take effect after the VM reboots.

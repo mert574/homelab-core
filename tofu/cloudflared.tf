@@ -1,6 +1,5 @@
-# cloudflared in a NixOS LXC so the tunnel stays up across cluster rebuilds.
-# Service is declared in ../nix/hosts/cloudflared.nix (token from the encrypted
-# env). Points at the Cilium Gateway; Cloudflare owns public TLS. Moves in-cluster later.
+# cloudflared in a NixOS LXC. Service is declared in ../nix/hosts/cloudflared.nix
+# (creds from the encrypted env). Cloudflare owns public TLS.
 
 resource "proxmox_virtual_environment_container" "cloudflared" {
   node_name = var.pve_node

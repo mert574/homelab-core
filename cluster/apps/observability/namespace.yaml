@@ -1,6 +1,0 @@
-# Observability stack (Prometheus, Grafana, Tempo, Loki, OTel Collector) lives in
-# observability; the vendored Helm values reference *.observability.svc.cluster.local.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: observability

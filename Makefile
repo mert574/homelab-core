@@ -1,14 +1,9 @@
 # Validation harness. `make validate` runs every check; each skips with a note if
 # its tool isn't installed, so it's useful locally and in CI.
 
-CLUSTER := cluster/apps cluster/bootstrap/root-app.yaml
-KC_FLAGS := -strict -ignore-missing-schemas -summary \
-  -schema-location default \
-  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+.PHONY: validate tofu nix sh ci
 
-.PHONY: validate tofu nix k8s sh ci
-
-validate: tofu nix k8s sh ci
+validate: tofu nix sh ci
 	@echo "== validation complete =="
 
 tofu:
@@ -22,12 +17,6 @@ nix:
 	@if command -v nix >/dev/null 2>&1; then \
 		nix flake check .; \
 	else echo "  (nix not installed; skipping)"; fi
-
-k8s:
-	@echo "== kubeconform =="
-	@if command -v kubeconform >/dev/null 2>&1; then \
-		kubeconform $(KC_FLAGS) $(CLUSTER); \
-	else echo "  (kubeconform not installed; skipping)"; fi
 
 sh:
 	@echo "== shellcheck =="
