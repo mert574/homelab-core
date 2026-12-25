@@ -56,6 +56,40 @@ in
     REX_AUTOSTART = "0";
   };
 
+  # A program starts these sessions, so they should rarely wait for a person. Not
+  # CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, because it also stops updates.
+  # Both have a mode so they are real files, claude warns about links out of /etc.
+  environment.etc."claude-code/managed-settings.json" = {
+    mode = "0444";
+    source = (pkgs.formats.json { }).generate "claude-managed-settings.json" {
+      env = {
+        DISABLE_TELEMETRY = "1";
+        DISABLE_ERROR_REPORTING = "1";
+        DISABLE_FEEDBACK_COMMAND = "1";
+        CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1";
+      };
+      permissions.defaultMode = "auto";
+      permissions.deny = [ "AskUserQuestion" ];
+      spinnerTipsEnabled = false;
+      theme = "dark";
+    };
+  };
+  environment.etc."codex/config.toml" = {
+    mode = "0444";
+    source = (pkgs.formats.toml { }).generate "codex-config.toml" {
+      # What Codex calls "Auto". Without the reviewer line a second model approves
+      # the requests, although the docs say the CLI default is "user".
+      approval_policy = "on-request";
+      approvals_reviewer = "user";
+      sandbox_mode = "workspace-write";
+      analytics.enabled = false;
+      feedback.enabled = false;
+      notice.hide_rate_limit_model_nudge = true;
+      tui.show_tooltips = false;
+      tui.resume_cwd = "session"; # otherwise it asks which folder to resume in
+    };
+  };
+
   # The official claude and codex builds update faster than nixpkgs. They expect a
   # normal Linux layout, hence nix-ld.
   programs.nix-ld.enable = true;

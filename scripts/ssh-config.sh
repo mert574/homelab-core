@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Write the homelab block of ~/.ssh/config from nix/lan-hosts, pointing every
-# host that has a Tailscale Service (tailscale/serve.json) at its tailnet name.
+# host that has a Tailscale Service (tailscale/serve.json) or is a tag:homelab
+# machine on the tailnet itself (proxmox, hub) at its tailnet name.
 # `ssh pihole.internal` then works from any network while Tailscale is on.
 # Run on your own machine. Idempotent: it replaces a marked block.
 #
@@ -14,10 +15,12 @@ SERVE_CFG="$REPO_ROOT/tailscale/serve.json"
 SSH_CFG="$HOME/.ssh/config"
 KEY="$HOME/.ssh/homelab_ed25519"
 
-suffix="$(tailscale status --json | jq -r '.MagicDNSSuffix // empty')"
+status="$(tailscale status --json)"
+suffix="$(jq -r '.MagicDNSSuffix // empty' <<<"$status")"
 [ -n "$suffix" ] || { echo "tailscale is not running or not logged in" >&2; exit 1; }
 
-services=" proxmox $(jq -r '.services | keys[] | sub("^svc:"; "")' "$SERVE_CFG" | tr '\n' ' ')"
+services=" $(jq -r '.services | keys[] | sub("^svc:"; "")' "$SERVE_CFG" | tr '\n' ' ')"
+machines=" $(jq -r '.Peer[]? | select(.Tags // [] | index("tag:homelab")) | .DNSName | split(".")[0]' <<<"$status" | tr '\n' ' ')"
 
 block="$(mktemp)"
 trap 'rm -f "$block"' EXIT
@@ -27,12 +30,19 @@ trap 'rm -f "$block"' EXIT
   while read -r ip name _; do
     case "$ip" in ''|\#*) continue ;; esac
     short="${name%.internal}"
-    case "$services" in *" $short "*) ;; *) continue ;; esac
+    # machines also get their short name as an alias
+    case "$machines" in
+      *" $short "*) aliases="$short $name $ip" ;;
+      *)
+        case "$services" in *" $short "*) ;; *) continue ;; esac
+        aliases="$name $ip"
+        ;;
+    esac
     # NixOS guests take the key as mert, the rest as root
     user=root
     [ -f "$REPO_ROOT/nix/hosts/$short.nix" ] && user=mert
-    aliases="$name $ip"
-    [ "$short" = proxmox ] && aliases="proxmox $aliases"
+    # Rex on the hub runs as this user, and `ssh://hub` in Rex needs the same one
+    [ "$short" = hub ] && user=hub
     printf '\nHost %s\n  HostName %s.%s\n  HostKeyAlias %s\n  User %s\n  IdentityFile %s\n  IdentitiesOnly yes\n' \
       "$aliases" "$short" "$suffix" "$ip" "$user" "$KEY"
   done < "$HOSTS"
