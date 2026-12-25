@@ -13,10 +13,10 @@ AGE_KEY="${AGE_KEY:-/root/.config/sops/age/keys.txt}"
 
 # host = container vmid (NixOS LXCs only)
 #
-# All NixOS guests.
+# All NixOS guests. knot is last because its build can run out of memory.
 hosts=(
   "postgres=102" "cloudflared=103" "admin=105" "ai=106"
-  "ci=107" "hub=108" "garage=109" "vaultwarden=112"
+  "ci=107" "hub=108" "garage=109" "vaultwarden=112" "knot=110"
 )
 
 # No guest needs tofu/, and its state holds the Proxmox-side passwords. The
@@ -68,8 +68,9 @@ apply() {
   pct push "$vmid" "$archive" /root/homelab-core.tgz
   cx "$vmid" "rm -rf /root/homelab-core && mkdir -p /root/homelab-core && tar xzf /root/homelab-core.tgz -C /root/homelab-core"
   # the new nixos-rebuild rejects --extra-experimental-features; enable via NIX_CONFIG.
-  # --print-build-logs so the build isn't silent.
-  cx "$vmid" "NIX_CONFIG='experimental-features = nix-command flakes' nixos-rebuild switch --flake /root/homelab-core#$name --print-build-logs"
+  # --print-build-logs so the build isn't silent. The base image has no git, and
+  # the knot's flake inputs are fetched with it.
+  cx "$vmid" "NIX_CONFIG='experimental-features = nix-command flakes' nix shell --inputs-from /root/homelab-core nixpkgs#git -c nixos-rebuild switch --flake /root/homelab-core#$name --print-build-logs"
   # put on-demand guests back to sleep
   [ "$was_stopped" = 1 ] && pct stop "$vmid" || true
 }

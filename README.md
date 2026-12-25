@@ -33,7 +33,7 @@ garage / vaultwarden / proxmox
 
 ## Guest layout and RAM budget
 
-About 12GB of always-on service guests out of 16GB total, plus workbox (CT 120,
+About 13GB of always-on service guests out of 16GB total, plus workbox (CT 120,
 6 vCPU, 14GB limit, Ubuntu desktop), which also starts on boot and takes most of
 the rest:
 
@@ -47,6 +47,7 @@ the rest:
 | vaultwarden  | LXC  | 1    | 0.375GB| Bitwarden-compatible password vault  |
 | ci           | LXC  | 4    | 4GB    | GitHub Actions runners (NixOS)       |
 | hub          | LXC  | 4    | 4GB    | AI coding sessions through Rex       |
+| knot         | LXC  | 2    | 1GB    | Tangled knot, git server             |
 
 Actual idle usage sits well under most of these `dedicated` figures.
 
@@ -77,6 +78,7 @@ install answer file, Layer 0-1, not by OpenTofu).
 | `.107`            | ci (LXC, NixOS) - CI runners                |
 | `.108`            | hub (LXC, NixOS) - AI coding sessions       |
 | `.109`            | garage (LXC, NixOS) - S3 + static hosting   |
+| `.110`            | knot (LXC, NixOS) - Tangled git server      |
 | `.112`            | vaultwarden (LXC, NixOS) - password vault   |
 | `.120`            | workbox (LXC, Ubuntu) - remote desktop      |
 

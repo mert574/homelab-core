@@ -16,6 +16,7 @@ handles per-guest setup.
 - `garage.tf` - Garage S3 + static hosting LXC (`.109`)
 - `vaultwarden.tf` - Vaultwarden LXC (`.112`)
 - `hub.tf` - NixOS hub LXC for AI coding sessions (`.108`)
+- `knot.tf` - Tangled knot (git server) LXC (`.110`)
 - `workbox.tf` - Ubuntu desktop LXC (`.120`), imported
 - `lan-hosts.tf` - re-syncs `/etc/hosts` and Pi-hole when `nix/lan-hosts` changes
 - `terraform.tfvars.example` - optional local overrides; bootstrap uses SOPS

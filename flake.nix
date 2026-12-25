@@ -1,5 +1,5 @@
 {
-  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden, ci, hub)";
+  description = "homelab-core NixOS LXC hosts (admin, ai, postgres, cloudflared, garage, vaultwarden, ci, hub, knot)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -12,9 +12,11 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # keeps its own nixpkgs, the knot is built and tested against that one
+    tangled.url = "git+https://tangled.org/did:plc:j5hmlfdrwkvtxm7cjmu7j2is";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, sops-nix, rex }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, sops-nix, rex, tangled }:
     let
       system = "x86_64-linux";
       # Fresher packages (the AI CLIs) for hosts that opt in via `unstable`.
@@ -41,8 +43,9 @@
         vaultwarden = mkHost [ ./nix/hosts/vaultwarden.nix sops-nix.nixosModules.sops ];
         ci          = mkHost [ ./nix/hosts/ci.nix sops-nix.nixosModules.sops ];
 
-        # always-on, no secrets
+        # always-on, no secrets from the repo
         hub         = mkHost [ ./nix/hosts/hub.nix rex.nixosModules.default ];
+        knot        = mkHost [ ./nix/hosts/knot.nix tangled.nixosModules.knot-rs ];
       };
     };
 }

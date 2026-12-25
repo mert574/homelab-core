@@ -37,7 +37,8 @@ jobs:
   # Real build smoke test: assemble every host's system closure on a native
   # x86_64-linux runner (the mac can't, it's aarch64-darwin). Catches build
   # breaks that eval alone misses. Generic packages come from cache.nixos.org;
-  # only the config-specific derivations build here.
+  # only the config-specific derivations build here. `knot` is left out here and in
+  # the cache push: it compiles from source and needs tangled.org to be up.
   nix-build:
     runs-on: ubuntu-latest
     steps:

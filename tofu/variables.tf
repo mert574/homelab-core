@@ -119,6 +119,12 @@ variable "hub_ip" {
   default     = "192.168.178.108/24"
 }
 
+variable "knot_ip" {
+  type        = string
+  description = "Static IPv4 for the Tangled knot LXC"
+  default     = "192.168.178.110/24"
+}
+
 variable "workbox_ip" {
   type        = string
   description = "Static IPv4 for the workbox desktop LXC"

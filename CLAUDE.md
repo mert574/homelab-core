@@ -35,6 +35,9 @@ machine.
 - `hub` (CT 108) starts and steers AI coding sessions through Rex. It runs as the
   `hub` user (no sudo) and is a tailnet node of its own. `claude` and `codex` come
   from their official installers, updated daily by `ai-clis.service`.
+- `knot` (CT 110) is a Tangled knot, the git server behind repos on tangled.org.
+  It gets no sops key and stays off the tailnet, because it is meant to face the
+  internet. Its master key is made on the box (`/var/lib/knot-key/env`).
 - `workbox` (CT 120) is an Ubuntu LXC desktop (VNC on 5901), not NixOS. tofu
   manages the container itself; the raw `lxc.*` lines (kvm, sound, apparmor) are
   host config the provider can't see, kept in `/etc/pve/lxc/120.conf`.
