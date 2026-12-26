@@ -77,9 +77,10 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       `codex` as the `hub` user. Build `regent` into `/home/hub/.local/bin`
       (`go build ./cmd/regent` in its repo), `regent-tick.timer` fails every
       minute until it is there. `regent-bridge.service` answers Telegram messages
-      about the sessions, it needs `~/.config/regent/telegram.toml` set up by hand
-      and a `systemctl restart regent-bridge` after each new `regent` binary because
-      the running process keeps the old one. The notes clone in `~/.claude/knowledge` and
+      about the sessions, it needs `~/.config/regent/telegram.toml` set up by hand.
+      `regent-watch.service` passes the answer of a finished session to its parent.
+      A new `regent` binary needs `systemctl restart regent-bridge regent-watch`
+      because both keep running the old one. The notes clone in `~/.claude/knowledge` and
       the Codex hooks in `~/.codex/hooks.json` are set up by hand too, as the
       README in the clone's `_sync` folder says.
 - [ ] **knot**: it compiles from source, so run `pct set 110 --memory 8192` before an

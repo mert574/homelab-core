@@ -38,8 +38,9 @@ machine.
   `regent-tick.timer` runs `regent job tick` every minute for the scheduled jobs.
   The `regent` binary is built by hand into `/home/hub/.local/bin`.
   `regent-bridge.service` answers Telegram messages about the sessions, its
-  `~/.config/regent/telegram.toml` is set up by hand and a new `regent` binary
-  needs `systemctl restart regent-bridge` because the running process keeps the old one.
+  `~/.config/regent/telegram.toml` is set up by hand. `regent-watch.service` passes
+  the answer of a finished session to its parent. A new `regent` binary needs
+  `systemctl restart regent-bridge regent-watch` because both keep running the old one.
   `notes-sync.timer` and `notes-bundle.timer` sync and back up the notes clone
   in the home of `hub`. The clone and `~/.codex/hooks.json` are set up by hand.
 - `knot` (CT 110) is a Tangled knot, the git server behind repos on tangled.org.

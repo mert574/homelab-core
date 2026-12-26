@@ -6,6 +6,25 @@
 { config, pkgs, unstable, lib, ... }:
 let
   rexPort = 7297;
+
+  # a regent command that keeps running
+  regentService = description: command: {
+    inherit description;
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" "rex.service" ];
+    after = [ "network-online.target" "rex.service" ];
+    path = [ "/run/current-system/sw" "/home/hub/.local" ]; # rex and tailscale
+    environment = {
+      REX_RUNTIME_DIR = "/run/rex";
+      REX_AUTOSTART = "0"; # a call during a rex restart must not start a second server
+    };
+    serviceConfig = {
+      User = "hub";
+      ExecStart = "/home/hub/.local/bin/regent ${command}";
+      Restart = "always";
+      RestartSec = "5s";
+    };
+  };
 in
 {
   imports = [ ../modules/base.nix ];
@@ -118,8 +137,8 @@ in
     '';
   };
 
-  # regent has no process that stays up. This tick starts the scheduled jobs that
-  # are due. The binary is built by hand into the home of `hub`.
+  # This tick starts the scheduled jobs that are due. The binary is built by hand
+  # into the home of `hub`.
   systemd.services.regent-tick = {
     description = "start the regent jobs that are due";
     after = [ "rex.service" ];
@@ -143,23 +162,9 @@ in
 
   # Telegram gives the messages of a bot to one reader only, so run no second
   # bridge with the same telegram.toml.
-  systemd.services.regent-bridge = {
-    description = "answer Telegram messages about the regent sessions";
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" "rex.service" ];
-    after = [ "network-online.target" "rex.service" ];
-    path = [ "/run/current-system/sw" "/home/hub/.local" ];
-    environment = {
-      REX_RUNTIME_DIR = "/run/rex";
-      REX_AUTOSTART = "0"; # a message during a rex restart must not start a second server
-    };
-    serviceConfig = {
-      User = "hub";
-      ExecStart = "/home/hub/.local/bin/regent bridge";
-      Restart = "always";
-      RestartSec = "5s";
-    };
-  };
+  systemd.services.regent-bridge = regentService "answer Telegram messages about the regent sessions" "bridge";
+  # It also starts waiting jobs, but only regent-tick sees that a job is due.
+  systemd.services.regent-watch = regentService "pass the answers of regent sessions to their parents" "watch";
 
   # The Proxmox host writes the file after each backup (scripts/backup.sh), with
   # the unix time of the newest backup of each service. This CT can't open the
