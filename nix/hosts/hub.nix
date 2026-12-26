@@ -141,6 +141,26 @@ in
     };
   };
 
+  # Telegram gives the messages of a bot to one reader only, so run no second
+  # bridge with the same telegram.toml.
+  systemd.services.regent-bridge = {
+    description = "answer Telegram messages about the regent sessions";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" "rex.service" ];
+    after = [ "network-online.target" "rex.service" ];
+    path = [ "/run/current-system/sw" "/home/hub/.local" ];
+    environment = {
+      REX_RUNTIME_DIR = "/run/rex";
+      REX_AUTOSTART = "0"; # a message during a rex restart must not start a second server
+    };
+    serviceConfig = {
+      User = "hub";
+      ExecStart = "/home/hub/.local/bin/regent bridge";
+      Restart = "always";
+      RestartSec = "5s";
+    };
+  };
+
   # The notes of the AI sessions are a git clone in the home of `hub`, set up by
   # hand. The script that syncs it lives in the clone.
   systemd.services.notes-sync = {
