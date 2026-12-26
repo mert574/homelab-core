@@ -117,4 +117,27 @@ in
       curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh
     '';
   };
+
+  # regent has no process that stays up. This tick starts the scheduled jobs that
+  # are due. The binary is built by hand into the home of `hub`.
+  systemd.services.regent-tick = {
+    description = "start the regent jobs that are due";
+    after = [ "rex.service" ];
+    path = [ "/run/current-system/sw" "/home/hub/.local" ]; # rex, and the CLIs a job starts
+    # without it rex starts a server of its own and the jobs miss the sessions here
+    environment.REX_RUNTIME_DIR = "/run/rex";
+    serviceConfig = {
+      Type = "oneshot";
+      User = "hub";
+      ExecStart = "/home/hub/.local/bin/regent job tick";
+    };
+  };
+  systemd.timers.regent-tick = {
+    description = "run regent job tick every minute";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*:*:00";
+      AccuracySec = "1s"; # the default lets a tick fire up to a minute late
+    };
+  };
 }

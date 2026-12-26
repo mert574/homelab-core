@@ -74,7 +74,9 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       so that PAT needs admin access to every repo listed there.
 - [ ] **hub**: join it to the tailnet once with the command at the top of
       `nix/hosts/hub.nix` (it prints a login URL), then sign in to `claude` and
-      `codex` as the `hub` user.
+      `codex` as the `hub` user. Build `regent` into `/home/hub/.local/bin`
+      (`go build ./cmd/regent` in its repo), `regent-tick.timer` fails every
+      minute until it is there.
 - [ ] **knot**: it compiles from source, so run `pct set 110 --memory 8192` before an
       apply that builds it and `pct set 110 --memory 1024` after. Back up
       `/var/lib/knot` together with `/var/lib/knot-key/env` (the master key) somewhere
