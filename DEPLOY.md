@@ -76,7 +76,9 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       `nix/hosts/hub.nix` (it prints a login URL), then sign in to `claude` and
       `codex` as the `hub` user. Build `regent` into `/home/hub/.local/bin`
       (`go build ./cmd/regent` in its repo), `regent-tick.timer` fails every
-      minute until it is there.
+      minute until it is there. The notes clone in `~/.claude/knowledge` and
+      the Codex hooks in `~/.codex/hooks.json` are set up by hand too, as the
+      README in the clone's `_sync` folder says.
 - [ ] **knot**: it compiles from source, so run `pct set 110 --memory 8192` before an
       apply that builds it and `pct set 110 --memory 1024` after. Back up
       `/var/lib/knot` together with `/var/lib/knot-key/env` (the master key) somewhere

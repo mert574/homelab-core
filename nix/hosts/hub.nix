@@ -140,4 +140,46 @@ in
       AccuracySec = "1s"; # the default lets a tick fire up to a minute late
     };
   };
+
+  # The notes of the AI sessions are a git clone in the home of `hub`, set up by
+  # hand. The script that syncs it lives in the clone.
+  systemd.services.notes-sync = {
+    description = "sync the notes clone with its remote";
+    path = with pkgs; [ bash git openssh coreutils findutils gnugrep ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "hub";
+      ExecStart = "${pkgs.bash}/bin/bash /home/hub/.claude/knowledge/_sync/notes-sync";
+    };
+  };
+  systemd.timers.notes-sync = {
+    description = "sync the notes clone every 10 minutes";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "2min";
+      OnUnitActiveSec = "10min";
+    };
+  };
+  systemd.services.notes-bundle = {
+    description = "keep a git bundle of the notes clone";
+    path = with pkgs; [ git coreutils findutils ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "hub";
+    };
+    script = ''
+      d=/home/hub/notes-bundles
+      mkdir -p "$d"
+      git -C /home/hub/.claude/knowledge bundle create "$d/notes-$(date +%F).bundle" --all
+      ls -1t "$d"/*.bundle | tail -n +8 | xargs -r rm --
+    '';
+  };
+  systemd.timers.notes-bundle = {
+    description = "bundle the notes clone daily, the last 7 are kept";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "daily";
+      Persistent = true;
+    };
+  };
 }
