@@ -1,7 +1,6 @@
-// Tailnet policy file. Tailscale keeps the live copy; paste this into
-// https://login.tailscale.com/admin/acls/file (JSON editor) after editing.
-// Service definitions (name, ports, tag:homelab-svc) are made in the admin
-// console or the API, see tailscale/README.md.
+// Tailnet policy file. After editing, send it with `scripts/tailscale-api.sh policy`.
+// Service definitions (name, ports, tag:homelab-svc) are made with
+// `scripts/tailscale-api.sh service <name>`, see tailscale/README.md.
 {
 	"tagOwners": {
 		"tag:homelab":     ["autogroup:admin"],
@@ -25,6 +24,7 @@
 				"svc:cloudflared",
 				"svc:postgres",
 				"svc:admin",
+				"svc:knot",
 			],
 			"ip": ["*"],
 		},

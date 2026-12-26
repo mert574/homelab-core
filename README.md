@@ -112,6 +112,7 @@ their LAN addresses. With Tailscale on, `https://vaultwarden.<tailnet>.ts.net` o
 | `postgres`    | 5432, SSH                                   |
 | `cloudflared` | SSH                                         |
 | `admin`       | SSH                                         |
+| `knot`        | HTTPS, git over SSH 2222, SSH               |
 
 `ai` has no service. Reach it with `ssh proxmox` and `pct enter 106`. Setup and
 how to add a service are in `tailscale/README.md`.

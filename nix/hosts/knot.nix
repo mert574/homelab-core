@@ -2,7 +2,9 @@
 # stays theirs, the repos live here. HTTP on :5555, git over SSH on :2222. State
 # is in /var/lib/knot and survives nixos-rebuild.
 #
-# LAN only for now. Before it goes public, `contact.email` needs a real address
+# Not public. It is on the LAN, and the Proxmox host serves it on the tailnet as
+# the Tailscale Service `knot` (HTTPS on 443, git over SSH on 2222). The container
+# is no tailnet node. Before it goes public, `contact.email` needs a real address
 # and `atproto.crawlers` has to go. Behind the Cloudflare tunnel it also needs
 # `xrpc.trusted_proxies` and `xrpc.trusted_proxy_header`, and SSH on :2222 needs its own way in.
 { config, pkgs, ... }:
