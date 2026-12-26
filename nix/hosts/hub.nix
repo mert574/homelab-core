@@ -137,10 +137,10 @@ in
     '';
   };
 
-  # This tick starts the scheduled jobs that are due. The binary is built by hand
-  # into the home of `hub`.
+  # This tick starts the scheduled jobs that are due and starts the orchestrator
+  # chat again when it is gone. The binary is built by hand into the home of `hub`.
   systemd.services.regent-tick = {
-    description = "start the regent jobs that are due";
+    description = "start the regent jobs that are due and the orchestrator chat";
     after = [ "rex.service" ];
     path = [ "/run/current-system/sw" "/home/hub/.local" ]; # rex, and the CLIs a job starts
     # without it rex starts a server of its own and the jobs miss the sessions here
@@ -148,7 +148,10 @@ in
     serviceConfig = {
       Type = "oneshot";
       User = "hub";
-      ExecStart = "/home/hub/.local/bin/regent job tick";
+      ExecStart = [
+        "/home/hub/.local/bin/regent job tick"
+        "/home/hub/.local/bin/regent orchestrator"
+      ];
     };
   };
   systemd.timers.regent-tick = {
