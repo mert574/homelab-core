@@ -75,6 +75,15 @@ machine.
   the value (breaks consumers like the Proxmox provider's password).
 - To just read a value: `sops -d secrets/homelab.enc.env`.
 
+## Backups
+
+- `homelab-backup.timer` on the Proxmox host runs `scripts/backup.sh` every night. It
+  backs up Vaultwarden and the knot with restic to Google Drive from temporary LVM
+  snapshots. `scripts/backup-setup.sh` installs it, setup and restore are in `DEPLOY.md` §7.
+- A failed run sends a Telegram message through the hub. `backup-age.timer` on the hub sends
+  one when the newest backup is older than 36 hours. The hub only gets the times, never the
+  restic password or the Google token.
+
 ## Networking
 
 - LAN is `192.168.178.0/24`. `nix/lan-hosts` is the single source of truth for

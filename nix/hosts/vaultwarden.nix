@@ -1,7 +1,7 @@
 # Vaultwarden: self-hosted, Bitwarden-compatible password manager (the Rust
 # server, `services.vaultwarden` in nixpkgs). It's the least-disposable service
 # here, so it lives in its own always-on LXC. State (SQLite DB + attachments + RSA keys)
-# lives under /var/lib/bitwarden_rs and survives nixos-rebuild.
+# lives under /var/lib/vaultwarden and survives nixos-rebuild.
 #
 # Public at https://pw.mert574.dev through the cloudflared tunnel (Cloudflare
 # terminates TLS; the LAN leg is plain HTTP on :8000). Clients authenticate with

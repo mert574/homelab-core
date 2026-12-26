@@ -83,9 +83,9 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
       the Codex hooks in `~/.codex/hooks.json` are set up by hand too, as the
       README in the clone's `_sync` folder says.
 - [ ] **knot**: it compiles from source, so run `pct set 110 --memory 8192` before an
-      apply that builds it and `pct set 110 --memory 1024` after. Back up
-      `/var/lib/knot` together with `/var/lib/knot-key/env` (the master key) somewhere
-      off the box. The folder has the repos, the key opens the knot's signing keys.
+      apply that builds it and `pct set 110 --memory 1024` after. The
+      nightly backup (§7) takes `/var/lib/knot` together with `/var/lib/knot-key/env`
+      (the master key). The folder has the repos, the key opens the knot's signing keys.
 - [ ] **Personal site (blog + portfolio, repo `mert574/blog`)**: bucket, aliases,
       website and the CI write key are all in code (`scripts/garage-setup.sh`,
       served at `mert574.dev` + `www`). Only the secret values and the runner are
@@ -133,7 +133,7 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
 
 - [ ] Set `VAULTWARDEN_ADMIN_TOKEN` in the sops env (§2) and add the `pw.mert574.dev`
       tunnel route (§4). The service (`nix/hosts/vaultwarden.nix`) comes up with
-      `apply-nixos.sh vaultwarden`; state lives at `/var/lib/bitwarden_rs` in CT 112.
+      `apply-nixos.sh vaultwarden`; state lives at `/var/lib/vaultwarden` in CT 112.
 - [ ] First account (signups are closed): open `https://pw.mert574.dev/admin`, log in
       with the admin token, **Invite User** for your own email. The invited email can
       then register at `https://pw.mert574.dev` even with `SIGNUPS_ALLOWED=false`.
@@ -142,9 +142,122 @@ detail; this is the sequence and the manual bits. Nothing here is auto-run yet.
 - [ ] Lock down `/admin` after setup: leave the token set but treat that URL as
       sensitive, or set `config.DISABLE_ADMIN_TOKEN = true` to turn the panel off
       entirely once you no longer need it (re-enable to invite more users).
-- [ ] **Back up** `/var/lib/bitwarden_rs` — it *is* the vault. At minimum the
-      `db.sqlite3` + `rsa_key*` + `attachments/`.
+- [ ] **Back up** `/var/lib/vaultwarden`, it *is* the vault. See §7.
 - [ ] Optional: register a family member the same way (invite from `/admin`).
+
+## 7. Backups (Vaultwarden and the knot)
+
+`scripts/backup.sh` runs every night on the Proxmox host. It backs up both services
+with restic to the folder `homelab-backup` on Google Drive and keeps 7 daily and 4
+weekly backups. Everything is encrypted before it leaves the box.
+
+**Keep these outside the house and outside Vaultwarden:**
+
+- a copy of the age key or of `RESTIC_PASSWORD`
+- the password of the Google account and its recovery codes
+
+If the house is lost, the copies in Vaultwarden are inside the backup that they open.
+Every way to restore needs the Google account.
+
+A failed run sends a Telegram message through `regent notify` on the hub. The hub also
+checks every day that the newest backup of each service is not older than 36 hours.
+Nothing sends a message when the whole Proxmox box is off, because the hub runs on it.
+
+### Setup
+
+- [ ] On the Proxmox host run `/root/homelab-core/scripts/backup-setup.sh`. It installs
+      restic, rclone and the timer, then prints the next step.
+- [ ] Sign in from a computer with a browser. The command prints a `127.0.0.1` link to
+      open. The token goes straight to `/root/.config/rclone/rclone.conf` on the
+      Proxmox host:
+      ```
+      ssh -t -o ExitOnForwardFailure=yes -L 53682:127.0.0.1:53682 proxmox /root/homelab-core/scripts/backup-setup.sh login
+      ```
+- [ ] On the Proxmox host run `/root/homelab-core/scripts/backup-setup.sh init`. It
+      creates the folder and the repository and turns the timer on. The folder is set by
+      its id, so you can move it to any place in the Drive afterwards.
+- [ ] Run the first backup with `systemctl start homelab-backup` and read
+      `journalctl -u homelab-backup`.
+- [ ] Then apply the hub (`scripts/apply-nixos.sh hub`). Before the first backup its age
+      check would send a message every day.
+
+The login uses rclone's shared Google client id. rclone says that it stops working at
+some point. Then the nightly run fails and the message says that the repository on
+Google Drive could not be opened. From then on it needs an
+[own client id](https://rclone.org/drive/#making-your-own-client-id). With the scope
+`drive.file` a new client id can't see the old backups. So that means a new repository.
+The old one has to be read from a download (see the end of this section).
+
+### Restore
+
+On the Proxmox host in `/root/homelab-core`. List the backups and pick an id by date
+and size. After a problem the newest one can be the bad one:
+
+```
+scripts/backup.sh restic snapshots
+```
+
+One with the tag `incomplete` misses files. Use it only when there is nothing better.
+
+One file or folder, into a new folder:
+
+```
+scripts/backup.sh restic restore <id>:/run/homelab-backup/vaultwarden/var/lib/vaultwarden \
+  --include /attachments --target /root/restore
+```
+
+Don't take `db.sqlite3` alone, the newest changes can be in the `-wal` file next to it.
+
+A whole service. The old folder is moved away first, because an old `-wal` file would
+damage the restored database. The block stops at the first error, so the CT only
+starts when the restore worked:
+
+```
+(
+  set -e
+  systemctl stop homelab-backup.timer
+  pct stop 112
+  pct mount 112
+  mv /var/lib/lxc/112/rootfs/var/lib/vaultwarden /var/lib/lxc/112/rootfs/var/lib/vaultwarden.old
+  scripts/backup.sh restic restore <id>:/run/homelab-backup/vaultwarden --target /var/lib/lxc/112/rootfs
+  pct unmount 112
+  pct start 112
+)
+```
+
+After an error the CT is still stopped and mounted. Before the next try remove the half
+restored folder and move `vaultwarden.old` back.
+
+For the knot use CT 110 and the path `/run/homelab-backup/knot`. Move both
+`/var/lib/knot` and `/var/lib/knot-key` away first. The restore sets the owner by number.
+In a CT that was built new the numbers can differ, so set the owner there and restart
+the service:
+
+```
+pct exec 112 -- /run/current-system/sw/bin/chown -R vaultwarden:vaultwarden /var/lib/vaultwarden
+pct exec 110 -- /run/current-system/sw/bin/chown -R knot:knot /var/lib/knot
+```
+
+`/var/lib/knot-key` stays with root.
+
+When the service works again, start the timer with `systemctl start homelab-backup.timer`.
+
+### Rebuilt host
+
+The new services start empty. Nightly backups of that would push the good ones out, so
+the timer stays off until you say that the data is back:
+
+1. Run `backup-setup.sh` and sign in with the same Google account, as in the setup.
+   Don't run `init`.
+2. Open the folder `homelab-backup` on the Google Drive website. Its id is the last part
+   of the address. Run `backup-setup.sh folder <id>`. It finds the old backups and leaves
+   the timer off. Don't start `homelab-backup` by hand either.
+3. Restore both services.
+4. Run `/root/homelab-core/scripts/backup-setup.sh restored`. It turns the timer on.
+
+If the login can't see the old backups, download the folder `homelab-backup` from the Google Drive
+website. A big folder comes as several zips, unpack all of them into one folder. Then
+put `BACKUP_REPOSITORY=/path/to/homelab-backup` in front of `scripts/backup.sh`.
 
 ## Not yet verified (treat first boot as testing, not guaranteed)
 

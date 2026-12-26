@@ -1,7 +1,7 @@
 # Vaultwarden: self-hosted Bitwarden-compatible password manager (NixOS,
 # ../nix/hosts/vaultwarden.nix). The least-disposable thing here (it holds the
 # vault), so it's its own always-on LXC. State (SQLite DB + attachments + keys) persists under
-# /var/lib/bitwarden_rs in the CT. Public at https://pw.mert574.dev via the
+# /var/lib/vaultwarden in the CT. Public at https://pw.mert574.dev via the
 # cloudflared tunnel; the server listens on :8000.
 
 resource "proxmox_virtual_environment_container" "vaultwarden" {

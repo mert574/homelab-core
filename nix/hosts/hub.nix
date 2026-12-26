@@ -161,6 +161,53 @@ in
     };
   };
 
+  # The Proxmox host writes the file after each backup (scripts/backup.sh), with
+  # the unix time of the newest backup of each service. This CT can't open the
+  # backups itself, because its sessions run without a sandbox.
+  systemd.services.backup-age = {
+    description = "send a message when the newest backup is too old";
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    path = [ pkgs.gawk "/home/hub/.local" ];
+    environment.NEWEST = "/var/lib/homelab-backup/newest";
+    serviceConfig = {
+      Type = "oneshot";
+      User = "hub";
+    };
+    script = ''
+      services="vaultwarden knot" # the same as SERVICES in scripts/backup.sh
+      max_hours=36
+      now=$(date +%s)
+      problems=""
+      for service in $services; do
+        time=$(awk -v s="$service" '$1 == s { print $2 }' "$NEWEST" || true)
+        if [[ ! "$time" =~ ^[1-9][0-9]{0,11}$ ]] || (( time > now + 3600 )); then
+          problems+=" $service: age unknown."
+        elif (( now - time > max_hours * 3600 )); then
+          problems+=" $service: $(( (now - time) / 3600 )) hours old."
+        fi
+      done
+      others=$(awk -v s=" $services " 'NF && !index(s, " " $1 " ")' "$NEWEST" || true)
+      if [ -n "$others" ]; then
+        problems+=" The file has a service this check does not know."
+      fi
+      if [ -z "$problems" ]; then
+        echo "all backups are newer than $max_hours hours"
+        exit 0
+      fi
+      echo "$problems"
+      regent notify "The newest backup is too old or unknown.$problems See \`journalctl -u homelab-backup\` on Proxmox."
+    '';
+  };
+  systemd.timers.backup-age = {
+    description = "check the age of the backups every day";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 11:00:00";
+      Persistent = true;
+    };
+  };
+
   # The notes of the AI sessions are a git clone in the home of `hub`, set up by
   # hand. The script that syncs it lives in the clone.
   systemd.services.notes-sync = {

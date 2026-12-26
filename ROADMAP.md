@@ -2,7 +2,7 @@
 
 ## Recovery and backups
 
-- Automate encrypted, off-box backups for Postgres, Garage, Vaultwarden, and the
+- Automate encrypted, off-box backups for Postgres, Garage and the
   configuration needed to rebuild the host.
 - Add restore drills using disposable guests and synthetic data. Verify database
   contents, object checksums, and application startup after restoration.
@@ -29,8 +29,8 @@
 
 ## Operations
 
-- Add alerts for backup failures, low disk space, certificate/tunnel failures,
-  and unavailable services.
+- Add alerts for low disk space, certificate/tunnel failures, unavailable services
+  and a Proxmox host that is off.
 - Test secret rotation for database credentials, tunnel credentials, and CI
   access without rebuilding unrelated guests.
 - Pin remaining mutable container images and add a documented update process
