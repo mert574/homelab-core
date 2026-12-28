@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# hub-status reads the table of `regent ls` on stdin and prints
-# "<epoch> <running> <needs>" for greeting.sh. It fails on a table without
-# the expected headers.
+# hub-status counts the regent sessions for greeting.sh.
 #
-# running counts the sessions that are working or starting. needs counts the
-# ones that wait for a person: blocked, in error, or done in a session the user
-# drives. regent watch takes care of the other done sessions. A main session is
-# done after every reply, so it never counts.
+# Usage: regent ls | hub-status
 #
-# NAME and FOLDER can hold spaces, so the columns are cut at the places of the
-# headers. tabwriter keeps them in line.
+# It prints one line "<epoch> <running> <needs>" and fails when the table
+# lacks the expected headers.
+#
+#   running  Sessions that are working or starting.
+#   needs    Sessions that wait for the user. These are the blocked ones, the
+#            ones in error and the done ones the user drives. regent watch
+#            passes the answers of other done sessions on. A main session is
+#            done after every reply, so it never counts.
+#
+# NAME and FOLDER can hold spaces, so each column is cut at the place of its
+# header. regent aligns the table, so the places hold for every row.
 
 export LC_ALL=C.UTF-8 # tabwriter counts characters, so the offsets must too
 
 read -r header
+# offset prints the place of $1 in the header and fails when it is missing.
 offset() {
   local before=${header%%"$1"*}
   [ "$before" != "$header" ] && echo "${#before}"

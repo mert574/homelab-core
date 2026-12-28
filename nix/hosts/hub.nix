@@ -196,6 +196,7 @@ in
       AccuracySec = "1s";
     };
   };
+  # the same greeting as on the Macs, in every interactive shell here
   programs.bash.interactiveShellInit = ''
     HUB_STATUS=/run/hub-status/status ${pkgs.writeShellScript "greeting" (builtins.readFile ../../greeting/greeting.sh)}
   '';
