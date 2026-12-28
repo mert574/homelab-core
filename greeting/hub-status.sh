@@ -13,7 +13,7 @@
 
 export LC_ALL=C.UTF-8 # tabwriter counts characters, so the offsets must too
 
-read -r header || exit 1
+read -r header
 offset() {
   local before=${header%%"$1"*}
   [ "$before" != "$header" ] && echo "${#before}"

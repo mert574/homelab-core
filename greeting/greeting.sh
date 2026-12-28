@@ -16,8 +16,8 @@ line="$host · $when"
 
 status_file=${HUB_STATUS:-$HOME/.local/state/hub-status}
 hub="hub: offline"
-if read -r epoch running needs extra 2>/dev/null <"$status_file" &&
-  [[ "$epoch $running $needs" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]] && [ -z "$extra" ] &&
+if read -r epoch running needs 2>/dev/null <"$status_file" &&
+  [[ "$epoch $running $needs" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]] &&
   ((now - epoch <= 300)); then
   hub=""
   ((running > 0)) && hub="$running running"
