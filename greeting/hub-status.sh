@@ -4,8 +4,9 @@
 # the expected headers.
 #
 # running counts the sessions that are working or starting. needs counts the
-# ones that wait for a person: blocked, in error, or done with no parent. regent
-# watch passes the answer of a done session with a parent to that parent.
+# ones that wait for a person: blocked, in error, or done in a session the user
+# drives. regent watch takes care of the other done sessions. A main session is
+# done after every reply, so it never counts.
 #
 # NAME and FOLDER can hold spaces, so the columns are cut at the places of the
 # headers. tabwriter keeps them in line.
@@ -17,18 +18,19 @@ offset() {
   local before=${header%%"$1"*}
   [ "$before" != "$header" ] && echo "${#before}"
 }
-state_at=$(offset " STATE ") && driver_at=$(offset " DRIVER ") &&
-  parent_at=$(offset " PARENT ") && folder_at=$(offset " FOLDER ") || exit 1
+kind_at=$(offset " KIND ") && state_at=$(offset " STATE ") &&
+  driver_at=$(offset " DRIVER ") && parent_at=$(offset " PARENT ") || exit 1
 
 running=0
 needs=0
 while IFS= read -r row; do
+  read -r kind <<<"${row:kind_at:state_at-kind_at}"
   read -r state <<<"${row:state_at:driver_at-state_at}"
-  read -r parent <<<"${row:parent_at:folder_at-parent_at}"
+  read -r driver <<<"${row:driver_at:parent_at-driver_at}"
   case ${state%\?} in
     working | starting) ((running += 1)) ;;
     blocked* | error) ((needs += 1)) ;;
-    done) [ "$parent" = - ] && ((needs += 1)) ;;
+    done) [ "$driver" = user ] && [ "$kind" != main ] && ((needs += 1)) ;;
   esac
 done
 

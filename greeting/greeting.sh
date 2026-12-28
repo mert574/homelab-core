@@ -34,11 +34,15 @@ else
   stat_mtime=(stat -c %Y)
 fi
 
-fetch_head=$HOME/.claude/knowledge/.git/FETCH_HEAD
-if [ -e "$fetch_head" ] && synced=$("${stat_mtime[@]}" "$fetch_head" 2>/dev/null) &&
-  ((now - synced > 3600)); then
-  hours=$(((now - synced) / 3600))
-  line+=" · notes: not synced for ${hours}h"
+# notes-sync writes "ok" to its status file after a full sync. After a failed
+# sync the last good fetch is the best guess.
+sync_status=${XDG_STATE_HOME:-$HOME/.local/state}/notes-sync/status
+synced_file=$HOME/.claude/knowledge/.git/FETCH_HEAD
+if read -r result 2>/dev/null <"$sync_status"; then
+  [ "$result" = ok ] && synced_file=$sync_status
+  if synced=$("${stat_mtime[@]}" "$synced_file" 2>/dev/null) && ((now - synced > 3600)); then
+    line+=" · notes: not synced for $(((now - synced) / 3600))h"
+  fi
 fi
 
 printf '%s\n' "$line"
