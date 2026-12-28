@@ -163,6 +163,43 @@ in
     };
   };
 
+  # Writes the session counts for the terminal greeting (greeting/). The Macs
+  # copy the file over ssh, so it goes where every user can read it.
+  systemd.services.hub-status = {
+    description = "write the counts of the regent sessions for the greeting";
+    after = [ "rex.service" ];
+    path = [ "/run/current-system/sw" "/home/hub/.local" ];
+    environment = {
+      REX_RUNTIME_DIR = "/run/rex";
+      REX_AUTOSTART = "0";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      User = "hub";
+      TimeoutSec = "50s";
+      RuntimeDirectory = "hub-status";
+      RuntimeDirectoryMode = "0755";
+      RuntimeDirectoryPreserve = "yes"; # the greeting reads it between runs
+    };
+    script = ''
+      set -o pipefail
+      d=/run/hub-status
+      regent ls | ${pkgs.writeShellScript "hub-status" (builtins.readFile ../../greeting/hub-status.sh)} >"$d/status.tmp"
+      mv "$d/status.tmp" "$d/status"
+    '';
+  };
+  systemd.timers.hub-status = {
+    description = "write the counts of the regent sessions every minute";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*:*:00";
+      AccuracySec = "1s";
+    };
+  };
+  programs.bash.interactiveShellInit = ''
+    HUB_STATUS=/run/hub-status/status ${pkgs.writeShellScript "greeting" (builtins.readFile ../../greeting/greeting.sh)}
+  '';
+
   # Telegram gives the messages of a bot to one reader only, so run no second
   # bridge with the same telegram.toml.
   systemd.services.regent-bridge = regentService "answer Telegram messages about the regent sessions" "bridge";
